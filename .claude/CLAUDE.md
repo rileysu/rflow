@@ -1,6 +1,11 @@
 # rflow
 
-A plugin of worktree flows for Claude Code and OpenCode, holding every skill those flows call so that it needs no other plugin. Flows live in `skills/`, the practices they call live in `practices/`, prose that several flows share lives in `references/`, every deterministic step lives in `scripts/rflow`, and `opencode/` holds the OpenCode plugin that registers the same skills.
+A plugin of worktree flows for Claude Code and OpenCode, holding every skill those flows call so that it needs no other plugin. Flows live in `flows/`, the practices they can call live in `practices/`, prose that several flows share lives in `references/`, deterministic steps live in `scripts/rflow`, and `opencode/` holds the OpenCode plugin that registers the same skills.
+
+## Core decisions
+
+- Github is the only tracker
+- This repo installed as a plugin in another repo
 
 ## Skills
 

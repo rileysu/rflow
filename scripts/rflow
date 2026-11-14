@@ -1,19 +1,54 @@
 #!/usr/bin/env bash
-# The deterministic steps of the rflow flows. Functions that print a value run inside $(...),
-# where bash ignores set -e, so they fail through die.
+# The deterministic steps that rflow's skills share. `rflow help` lists the commands.
+#
+# A command follows these rules.
+# - It bundles the git and gh calls that have no decision between them. A step that is one gh
+#   call belongs in references/commands.md, which also lists these commands. Each step that takes
+#   judgement (a commit message, a conflict, a pull request body) stays with the agent and
+#   arrives here as an argument or a file.
+# - It takes what varies as an argument, and names no flow, label or file of its own.
+# - Running it again after a crash or a fix reaches the same end state.
+# - Values the caller reuses go to stdout as key=value lines. Progress and errors go to
+#   stderr, and an error names what to do next.
+# - It refuses where work would be lost, and has no flag that forces it.
+#
+# Functions that print a value run inside $(...), where bash ignores set -e, so they fail through die.
 
 set -euo pipefail
 
 # The branch types `open` accepts, as in <type>/<slug>.
-TYPES="feat fix docs chore prototype"
+TYPES="feat fix docs refactor chore prototype"
 
 die() {
   echo "rflow: $*" >&2
   exit 1
 }
 
+# One line per command, each starting with two spaces and the command's name, so `usage` can find it.
+help() {
+  cat <<EOF
+rflow <command>, where values print to stdout as key=value lines and errors to stderr.
+
+  open <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch or resumed when it exists. Prints the status lines. <type> is ${TYPES// /|}.
+  open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
+  status  In a worktree, prints worktree= branch= base= main_checkout= commits= uncommitted= and one ref= per Ticket or Spec commit trailer.
+  ship [--title <title> --body-file <file>] [--no-pr]  In a worktree, pushes the branch, opens its pull request from the title and body when it has none, and waits for its checks. Prints pr=<url|none> and checks=<pass|none>. --no-pr only pushes.
+  close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin or in a merged pull request.
+  frontier <issue>  Prints open=<count of open sub-issues>, then <number> <labels> <title>, tab separated, per open sub-issue that nothing blocks and nobody is assigned.
+  resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, then closes it.
+  labels <label...>  Creates each label the repository lacks.
+  hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
+  help  Prints this text.
+EOF
+}
+
+# [command]: fails with the help lines of one command, or the whole help when none match.
 usage() {
-  die "usage: rflow sync | status | checks | settings <template> | docs | labels | open [--no-tracker] <${TYPES// /|}> <title...> | open pr <number|url> | open head <number|url> | reopen <branch> | close <branch> | close prototype <branch> | close pr <number> | resolve [--not-planned] <issue> <file> | hotspots [commits] [count] | frontier <parent>"
+  {
+    echo "rflow: bad arguments, usage:"
+    help | grep "^  ${1:-}" || help
+  } >&2
+  exit 1
 }
 
 # The main checkout's path, from the main checkout or any linked worktree.
@@ -24,20 +59,20 @@ main_checkout() {
   echo "$path"
 }
 
-# The base branch every branch starts from and merges into: the branch the main checkout sits
-# on, which must be origin's default branch when origin names one.
+# <main>: the base branch every branch starts from and merges into, which is the branch the
+# main checkout sits on, and must be origin's default branch when origin names one.
 base_branch() {
   local main=$1 branch default
   branch=$(git -C "$main" branch --show-current)
-  [ -n "$branch" ] || die "the main checkout has a detached HEAD; check out the default branch first"
+  [ -n "$branch" ] || die "the main checkout at $main has a detached HEAD; check out the default branch there first"
   if default=$(git -C "$main" symbolic-ref --quiet --short refs/remotes/origin/HEAD); then
     default=${default#origin/}
-    [ "$branch" = "$default" ] || die "the main checkout is on $branch; check out $default first"
+    [ "$branch" = "$default" ] || die "the main checkout at $main is on $branch; check out $default there first"
   fi
   echo "$branch"
 }
 
-# ../.worktrees/<repo>-<name> beside the main checkout, with "/" in the name turned into "-".
+# <main> <branch>: ../.worktrees/<repo>-<branch> beside the main checkout, with "/" turned into "-".
 worktree_path() {
   echo "$(dirname "$1")/.worktrees/$(basename "$1")-${2//\//-}"
 }
@@ -47,271 +82,191 @@ branch_worktree() {
   git worktree list --porcelain | awk -v ref="branch refs/heads/$1" '/^worktree /{wt = substr($0, 10)} $0 == ref {print wt}'
 }
 
-require_main_checkout() {
-  [ "$(git rev-parse --show-toplevel)" = "$1" ] || die "run rflow flows from the main checkout at $1"
-}
-
 # <main>: the root of the current worktree, which must be one of <main>'s rflow worktrees.
 worktree_root() {
   local top
   top=$(git rev-parse --show-toplevel)
-  [[ $top == "$(dirname "$1")/.worktrees/"* ]] || die "$top is not an rflow worktree"
+  [[ $top == "$(dirname "$1")/.worktrees/"* ]] || die "$top is not an rflow worktree; run this from the worktree that rflow open printed"
   echo "$top"
 }
 
-# <main> <require_tracker>: fast-forward the base branch from its upstream, then check that setup ran.
+# <main> <worktree>: prints the state of a worktree, which `open` and `status` share.
+describe() {
+  local main=$1 top=$2 branch base
+  branch=$(git -C "$top" branch --show-current)
+  [ -n "$branch" ] || die "$top has a detached HEAD; check out its branch first"
+  base=$(base_branch "$main")
+  echo "worktree=$top"
+  echo "branch=$branch"
+  echo "base=$base"
+  echo "main_checkout=$main"
+  echo "commits=$(git -C "$top" rev-list --count "$base..HEAD")"
+  echo "uncommitted=$(git -C "$top" status --porcelain | wc -l | tr -d ' ')"
+  # One ref line per ticket or spec the branch implemented, recorded as commit trailers.
+  git -C "$top" log "$base..HEAD" --format='%(trailers:key=Ticket,key=Spec,valueonly)' | sed '/^$/d' | sort -u | sed 's/^/ref=/'
+}
+
+# <main>: fast-forwards the base branch from its upstream, so new branches start from current code.
 sync_base() {
   local base
-  require_main_checkout "$1"
   base=$(base_branch "$1")
-  if git rev-parse --quiet --verify "$base@{upstream}" >/dev/null; then
-    git pull --quiet --ff-only >&2
-  fi
-  if $2 && [ ! -f "$1/docs/agents/issue-tracker.md" ]; then
-    die "docs/agents/issue-tracker.md is missing; run /rflow:setup first, or merge its open pull request"
+  if git -C "$1" rev-parse --quiet --verify "$base@{upstream}" >/dev/null; then
+    git -C "$1" pull --quiet --ff-only >&2 || die "could not fast-forward $base in $1 from its upstream"
   fi
 }
 
-# <require_tracker> <type> <title...>
-open_branch() {
-  local require_tracker=$1 type=$2 name branch main path
-  shift 2
-  [[ " $TYPES " == *" $type "* && $type != *" "* ]] || die "type '$type' is not one of ${TYPES// /|}"
-  # A kebab-case slug of the title's first five words.
-  name=$(printf '%s' "$*" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//' | cut -d- -f1-5)
-  [ -n "$name" ] || die "the title '$*' has no letters or digits to name a branch with"
-  branch=$type/$name
-  main=$(main_checkout)
-  sync_base "$main" "$require_tracker"
-  git worktree prune
-  if git show-ref --verify --quiet "refs/heads/$branch"; then
-    die "branch $branch already exists; resume it with rflow reopen $branch"
-  fi
-  if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-    die "branch $branch already exists on origin; resume it with rflow reopen $branch"
-  fi
-  path=$(worktree_path "$main" "$branch")
-  [ ! -e "$path" ] || die "$path already exists"
-  git worktree add --quiet -b "$branch" "$path" HEAD >&2
-  echo "$path"
-}
-
-# <branch>: a worktree on a branch that already exists, as after a crashed session or for a pushed
-# prototype branch. A local branch is taken as it is and one only on origin tracks it; there is
-# no catch-up or divergence handling, which `open head` keeps for itself.
-reopen() {
-  local branch=$1 main path
-  main=$(main_checkout)
-  require_main_checkout "$main"
-  git worktree prune
-  path=$(branch_worktree "$branch")
-  if [ -n "$path" ]; then
-    [[ $path == "$(dirname "$main")/.worktrees/"* ]] ||
-      die "$branch is checked out at $path, outside rflow's worktrees"
-    echo "$path"
-    return
-  fi
-  path=$(worktree_path "$main" "$branch")
-  [ ! -e "$path" ] || die "$path already exists"
-  if git show-ref --verify --quiet "refs/heads/$branch"; then
-    git worktree add --quiet "$path" "$branch" >&2
-  elif git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null; then
-    git worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
-  else
-    die "branch $branch exists neither locally nor on origin; start it with rflow open"
-  fi
-  echo "$path"
-}
-
-# <number|url>: fetch the head GitHub publishes as refs/pull/<n>/head, which also serves fork pull requests.
-open_pr() {
-  local main number path
-  main=$(main_checkout)
-  require_main_checkout "$main"
-  number=$(gh pr view "$1" --json number --jq .number)
-  path=$(worktree_path "$main" "pr-$number")
-  git worktree prune
-  [ ! -e "$path" ] || die "$path already exists"
-  git fetch --quiet origin "refs/pull/$number/head" >&2
-  git worktree add --quiet --detach "$path" FETCH_HEAD >&2
-  echo "$path"
-}
-
-# <number|url>: a worktree on a same-repo open pull request's own head branch, tracking origin,
-# so commits made there push to that pull request.
-open_head() {
-  local main tracker pr number head base fork state path
-  main=$(main_checkout)
-  # An up-to-date base keeps other pull requests' trailers out of `rflow status`'s ref lines.
-  sync_base "$main" false
-  tracker=$main/docs/agents/issue-tracker.md
-  # rflow:finish local-merges a branch when the tracker is not GitHub, which would skip the pull request.
-  grep -qi github "$tracker" 2>/dev/null || die "$tracker does not name GitHub, so a change could not reach the pull request"
-  pr=$(gh pr view "$1" --json number,headRefName,baseRefName,isCrossRepository,state \
-    --jq '"\(.number) \(.headRefName) \(.baseRefName) \(.isCrossRepository) \(.state)"')
-  read -r number head base fork state <<<"$pr"
-  [ "$fork" = false ] || die "pull request #$number comes from a fork, whose branch rflow cannot push to"
-  [ "$state" = OPEN ] || die "pull request #$number is $(echo "$state" | tr '[:upper:]' '[:lower:]'), so nothing would merge a change to it"
-  [ "$base" = "$(base_branch "$main")" ] || die "pull request #$number targets $base, not $(base_branch "$main"), and rflow reviews against the default branch"
-  git worktree prune
-  git fetch --quiet origin "+refs/heads/$head:refs/remotes/origin/$head" >&2
-  path=$(branch_worktree "$head")
-  if [ -n "$path" ]; then
-    [[ $path == "$(dirname "$main")/.worktrees/"* ]] ||
-      die "$head is checked out at $path, outside rflow's worktrees; remove that worktree first"
-    catch_up_head "$head" "$path"
-  else
-    path=$(worktree_path "$main" "$head")
-    if git show-ref --verify --quiet "refs/heads/$head"; then
-      catch_up_head "$head"
-      git worktree add --quiet "$path" "$head" >&2
-    else
-      git worktree add --quiet --track -b "$head" "$path" "origin/$head" >&2
-    fi
-  fi
-  echo "$path"
-}
-
-# <branch> [worktree]: keep the local branch's unpushed commits, catch it up to origin when behind,
-# and set it tracking origin. A diverged branch is refused, since origin would reject its push.
-catch_up_head() {
+# <branch> [worktree]: keeps the local branch's unpushed commits, catches it up to origin when
+# behind, and sets it tracking origin. A diverged branch is refused, since origin would reject its push.
+catch_up() {
   if git merge-base --is-ancestor "$1" "origin/$1"; then
     if [ -n "${2:-}" ]; then
-      git -C "$2" merge --quiet --ff-only "origin/$1" >&2
+      git -C "$2" merge --quiet --ff-only "origin/$1" >&2 ||
+        die "could not fast-forward $1 to origin/$1 in $2; commit its changes there first"
     else
       git branch --quiet --force "$1" "origin/$1"
     fi
   elif ! git merge-base --is-ancestor "origin/$1" "$1"; then
-    die "local branch $1 has diverged from origin/$1; reconcile them before tweaking"
+    die "local branch $1 has diverged from origin/$1; merge origin/$1 into it or delete the local branch first"
   fi
   git branch --quiet --set-upstream-to="origin/$1" "$1"
 }
 
+# <main> <branch> <create>: makes sure one rflow worktree holds <branch>, caught up with origin,
+# and prints its state. The branch comes from the worktree or local branch that already holds
+# it, else from origin, else, when <create> is true, new from the base. Runs in the main checkout.
+ensure_worktree() {
+  local main=$1 branch=$2 create=$3 held path remote=false
+  git worktree prune
+  held=$(branch_worktree "$branch")
+  path=${held:-$(worktree_path "$main" "$branch")}
+  if [ -n "$held" ]; then
+    [[ $held == "$(dirname "$main")/.worktrees/"* ]] ||
+      die "$branch is checked out at $held, outside rflow's worktrees; remove that worktree first"
+  else
+    [ ! -e "$path" ] || die "$path already exists and no worktree of $branch owns it; move it away first"
+  fi
+  if git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null; then
+    remote=true
+  fi
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    ! $remote || catch_up "$branch" "$held"
+    [ -n "$held" ] || git worktree add --quiet "$path" "$branch" >&2
+  elif $remote; then
+    git worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
+  elif $create; then
+    git worktree add --quiet -b "$branch" "$path" "$(base_branch "$main")" >&2
+  else
+    die "branch $branch exists neither locally nor on origin"
+  fi
+  describe "$main" "$path"
+}
+
+# <type> <title...>
+open_branch() {
+  local type=$1 name main
+  shift
+  [[ " $TYPES " == *" $type "* && $type != *" "* ]] || die "type '$type' is not one of ${TYPES// /|}"
+  # A kebab-case slug of the title's first five words.
+  name=$(printf '%s' "$*" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//' | cut -d- -f1-5)
+  [ -n "$name" ] || die "the title '$*' has no letters or digits to name a branch with"
+  main=$(main_checkout)
+  cd "$main"
+  sync_base "$main"
+  ensure_worktree "$main" "$type/$name" true
+}
+
+# <number|url>: the pull request's own branch, so commits made in the worktree push to it.
+open_pr() {
+  local main pr number head base fork state
+  main=$(main_checkout)
+  cd "$main"
+  sync_base "$main"
+  pr=$(gh pr view "$1" --json number,headRefName,baseRefName,isCrossRepository,state \
+    --jq '"\(.number) \(.headRefName) \(.baseRefName) \(.isCrossRepository) \(.state)"')
+  read -r number head base fork state <<<"$pr"
+  [ "$fork" = false ] || die "pull request #$number comes from a fork, whose branch rflow cannot push to; read it with gh pr diff $number"
+  [ "$state" = OPEN ] || die "pull request #$number is $(echo "$state" | tr '[:upper:]' '[:lower:]'), so nothing would merge a change to it"
+  [ "$base" = "$(base_branch "$main")" ] || die "pull request #$number targets $base, not $(base_branch "$main"), and rflow works against the default branch"
+  ensure_worktree "$main" "$head" false
+}
+
 status() {
-  local main top branch base
+  local main top
+  main=$(main_checkout)
+  top=$(worktree_root "$main")
+  describe "$main" "$top"
+}
+
+# <pull request url>: polls the checks until they finish and prints checks=pass or checks=none.
+# Right after a push, CI has not registered its runs yet, and gh reports "no checks" exactly as
+# it does for a repository without CI, so six polls pass before that answer is trusted. gh exits
+# 8 while a check is pending and 1 once one has failed.
+await_checks() {
+  local out code polls=0 unreported=0
+  while [ "$polls" -lt 180 ]; do
+    code=0
+    out=$(gh pr checks "$1" 2>&1) || code=$?
+    case $code:$out in
+      0:*) echo "checks=pass"; return ;;
+      8:*) ;;
+      *"no checks reported"*)
+        unreported=$((unreported + 1))
+        if [ "$unreported" -eq 6 ]; then echo "checks=none"; return; fi ;;
+      *) echo "$out" >&2; die "checks did not pass on $1; fix them on this branch, commit, and run rflow ship again" ;;
+    esac
+    polls=$((polls + 1))
+    sleep "${RFLOW_POLL_SECONDS:-10}"
+  done
+  die "checks are still pending on $1 after $polls polls; run rflow ship again to keep waiting"
+}
+
+# [--title <title> --body-file <file>] [--no-pr]: pushes the current worktree's branch, opens
+# its pull request when it has none, and waits for the checks. Each step is skipped when already
+# done, so running it again after a fix pushes the fix and waits again.
+ship() {
+  local title="" body="" pr=true main top branch base url
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --title) [ $# -ge 2 ] || usage ship; title=$2; shift 2 ;;
+      --body-file) [ $# -ge 2 ] || usage ship; body=$2; shift 2 ;;
+      --no-pr) pr=false; shift ;;
+      *) usage ship ;;
+    esac
+  done
+  [ -z "$body" ] || [ -s "$body" ] || die "$body is missing or empty, so there is no pull request body to post"
   main=$(main_checkout)
   top=$(worktree_root "$main")
   branch=$(git branch --show-current)
-  [ -n "$branch" ] || die "$top has a detached HEAD"
+  [ -n "$branch" ] || die "$top has a detached HEAD; check out its branch first"
   base=$(base_branch "$main")
-  echo "base=$base"
-  echo "main_checkout=$main"
-  echo "branch=$branch"
-  # rflow:finish skips shipping a branch with no commits beyond the base.
-  echo "commits=$(git rev-list --count "$base..HEAD")"
-  # One ref line per ticket or spec the branch implemented, recorded as commit trailers.
-  git log "$base..HEAD" --format='%(trailers:key=Ticket,key=Spec,valueonly)' | sed '/^$/d' | sort -u | sed 's/^/ref=/'
-}
-
-# Right after `gh pr create`, CI has not registered its runs yet, and gh reports "no checks"
-# exactly as it does for a repository without CI. Ask again for a minute before trusting it.
-checks() {
-  local out
-  for _ in 1 2 3 4 5 6; do
-    if out=$(gh pr checks 2>&1); then
-      echo "$out"
-      return
+  [ -z "$(git status --porcelain)" ] || die "$top has uncommitted changes; commit or discard them, then run rflow ship again"
+  if [ "$(git rev-list --count "$base..HEAD")" -eq 0 ]; then
+    echo "rflow: $branch has no commits beyond $base, so nothing was shipped" >&2
+    printf 'pr=none\nchecks=none\n'
+    return
+  fi
+  git remote get-url origin >/dev/null 2>&1 || die "this repository has no origin remote to ship $branch to"
+  git push --quiet -u origin "$branch" >&2 ||
+    die "could not push $branch; when origin has commits it lacks, merge origin/$branch into it and run rflow ship again"
+  if ! $pr; then
+    printf 'pr=none\nchecks=none\n'
+    return
+  fi
+  url=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // empty') ||
+    die "pushed $branch, but could not list its pull requests"
+  if [ -z "$url" ]; then
+    if [ -z "$title" ] || [ -z "$body" ]; then
+      die "pushed $branch, which has no open pull request; open one with rflow ship --title '<title>' --body-file <file>"
     fi
-    case $out in
-      *"no checks reported"*) sleep "${RFLOW_CHECKS_WAIT:-10}" ;;
-      *) exec gh pr checks --watch ;;
-    esac
-  done
-  echo "no checks reported on this branch; nothing to wait for"
+    url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body") ||
+      die "pushed $branch, but could not open its pull request"
+  fi
+  echo "pr=$url"
+  await_checks "$url"
 }
 
-# <template>: merges the template into the worktree file its name targets and prints the result:
-# settings.json goes to .claude/settings.json for Claude Code, opencode.json to opencode.json for
-# OpenCode. Keys the file already has stay, the template wins where both set a scalar, and an array
-# keeps the file's entries and adds the template's missing ones after them, so a user's permission
-# rules and plugins stay. A missing or empty file counts as {}. On any failure the file stays as it was.
-merge_settings() {
-  local template=$1 main top file old
-  command -v jq >/dev/null || die "settings needs jq, which is not installed"
-  case ${template##*/} in
-    settings.json) file=.claude/settings.json ;;
-    opencode.json) file=opencode.json ;;
-    *) die "settings takes a settings.json or opencode.json template, not ${template##*/}" ;;
-  esac
-  main=$(main_checkout)
-  top=$(worktree_root "$main")
-  file=$top/$file
-  old=$file
-  [ -f "$old" ] || old=/dev/null
-  mkdir -p "${file%/*}"
-  jq -n --slurpfile old "$old" --slurpfile new "$template" '
-    def union($a; $b):
-      if ($a | type) == "object" and ($b | type) == "object" then
-        reduce ($b | keys_unsorted[]) as $k ($a; .[$k] = union($a[$k]; $b[$k]))
-      elif ($a | type) == "array" and ($b | type) == "array" then $a + ($b - $a)
-      else $b end;
-    union($old[0] // {}; $new[0])' >"$file.tmp" || {
-    rm -f "$file.tmp"
-    die "could not merge $template into $file, which is left as it was"
-  }
-  mv "$file.tmp" "$file"
-  cat "$file"
-}
-
-# Creates the shared docs scaffold in the current worktree: docs/research/ for
-# research notes, docs/adr/ for the domain-modeling flow's decisions, and docs/misc/
-# for documents that fit nowhere else. Only a missing README is written, printed as
-# "created <path>"; every existing file stays.
-scaffold_docs() {
-  local main top dir file header body
-  main=$(main_checkout)
-  top=$(worktree_root "$main")
-  for dir in research adr misc; do
-    case $dir in
-      research) header='# Research notes' body='One file per topic. Flows reference them through context pointers.' ;;
-      adr) header='# ADRs' body='Architecture decision records, one per file, named NNNN-slug.md. The domain-modeling flow creates them here.' ;;
-      misc) header='# Misc' body='Documents that fit nowhere else in docs/.' ;;
-    esac
-    mkdir -p "$top/docs/$dir"
-    file=$top/docs/$dir/README.md
-    if [ -f "$file" ]; then
-      continue
-    fi
-    printf '%s\n\n%s\n' "$header" "$body" >"$file"
-    echo "created docs/$dir/README.md"
-  done
-}
-
-# <checkout>: stops unless the checkout's tracker doc names GitHub, so nothing lands on GitHub
-# for a repo tracked elsewhere.
-require_github() {
-  local tracker=$1/docs/agents/issue-tracker.md
-  grep -qi github "$tracker" 2>/dev/null || die "$tracker does not name GitHub, and this command works only with GitHub"
-}
-
-# <reason> <issue> <file>: posts the file as a comment on the issue, then closes it with <reason>.
-resolve_issue() {
-  local reason=$1 issue=$2 file=$3 number state
-  require_github "$(main_checkout)"
-  [ -s "$file" ] || die "$file is missing or empty, so there is no resolution comment to post"
-  read -r number state <<<"$(gh issue view "$issue" --json number,state --jq '"\(.number) \(.state)"')"
-  [ "$state" = OPEN ] || die "issue #$number is already closed"
-  gh issue comment "$issue" --body-file "$file" >&2
-  gh issue close "$issue" --reason "$reason" >&2
-}
-
-# Creates each label rflow applies that the repo lacks, printed as "created <label>". Existing
-# labels keep their colours and descriptions, since gh refuses to create a label twice without --force.
-create_labels() {
-  local existing label
-  # The current worktree's tracker doc, since setup writes it there before it reaches the main checkout.
-  require_github "$(git rev-parse --show-toplevel)"
-  existing=$(gh label list --limit 1000 --json name --jq '.[].name')
-  for label in wayfinder:map wayfinder:research wayfinder:prototype wayfinder:grilling wayfinder:task \
-    bug enhancement ready-for-agent; do
-    if ! grep -qxF -- "$label" <<<"$existing"; then
-      gh label create "$label" >&2
-      echo "created $label"
-    fi
-  done
-}
-
-# Deletes the branch only when each of its commits is on the base branch or its upstream.
+# <branch>: deletes the branch only when each of its commits is on the base branch or its
+# upstream, or a merged pull request took its tip, as after a squash merge deleted the upstream.
 close_branch() {
   local branch=$1 main base upstream path
   main=$(main_checkout)
@@ -319,44 +274,57 @@ close_branch() {
   git show-ref --verify --quiet "refs/heads/$branch" || die "branch $branch does not exist"
   base=$(base_branch "$main")
   upstream=$(git rev-parse --abbrev-ref --quiet "$branch@{upstream}" 2>/dev/null) || upstream=$base
-  [ "$(git rev-list --count "$branch" --not "$base" "$upstream")" -eq 0 ] ||
-    die "$branch has commits that are on neither $base nor its upstream; kept its worktree and branch"
+  if [ "$(git rev-list --count "$branch" --not "$base" "$upstream")" -ne 0 ] &&
+    ! gh pr list --head "$branch" --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null |
+      grep -qxF "$(git rev-parse "$branch")"; then
+    die "$branch has commits that are on neither $base nor origin; kept its worktree and branch. Run rflow ship in its worktree first, or ask the user before discarding them"
+  fi
   path=$(branch_worktree "$branch")
   [ -z "$path" ] || git worktree remove "$path"
   git branch --quiet -D "$branch"
   echo "removed ${path:+$path and }branch $branch"
 }
 
-# Commits everything in a prototype worktree and pushes it before closing, so the prototype stays on origin.
-close_prototype() {
-  local branch=$1 main path
-  [[ $branch == prototype/* ]] || die "close prototype takes a prototype/ branch, not '$branch'"
-  main=$(main_checkout)
-  cd "$main"
-  path=$(branch_worktree "$branch")
-  [ -n "$path" ] || die "no worktree holds $branch"
-  git -C "$path" add -A
-  git -C "$path" diff --cached --quiet || git -C "$path" commit --quiet -m "prototype: ${branch#prototype/}"
-  git -C "$path" push --quiet -u origin "$branch" >&2
-  echo "pushed $branch at $(git -C "$path" rev-parse --short HEAD)"
-  close_branch "$branch"
+# <parent>: --jq runs once per page and prints one tab-separated line per sub-issue, holding its
+# state, whether it is free (no open blocker and no assignee), number, labels and title. The pages
+# are read in full before counting, so a failed call never prints open=0.
+frontier() {
+  local children
+  [[ $1 =~ ^[0-9]+$ ]] || die "frontier takes an issue number, not '$1'"
+  children=$(gh api --paginate "repos/{owner}/{repo}/issues/$1/sub_issues" --jq '.[] |
+    [.state, (.issue_dependencies_summary.blocked_by == 0 and (.assignees | length) == 0), .number,
+      ([.labels[].name] | join(",")), .title] | @tsv')
+  awk -F '\t' '$1 == "open" { n++ } $1 == "open" && $2 == "true" { lines = lines $3 "\t" $4 "\t" $5 "\n" }
+    END { printf "open=%d\n%s", n, lines }' <<<"$children"
 }
 
-close_pr() {
-  local main path
-  [[ $1 =~ ^[0-9]+$ ]] || die "close pr takes a pull request number, not '$1'"
-  main=$(main_checkout)
-  cd "$main"
-  path=$(worktree_path "$main" "pr-$1")
-  git worktree remove "$path"
-  echo "removed $path"
+# <reason> <issue> <file>: an already closed issue is refused, so a second run posts no second comment.
+resolve_issue() {
+  local reason=$1 issue=$2 file=$3 number state
+  [ -s "$file" ] || die "$file is missing or empty, so there is no comment to post"
+  read -r number state <<<"$(gh issue view "$issue" --json number,state --jq '"\(.number) \(.state)"')"
+  [ "$state" = OPEN ] || die "issue #$number is already closed"
+  gh issue comment "$issue" --body-file "$file" >&2
+  gh issue close "$issue" --reason "$reason" >&2
 }
 
-# <commits> <count>: prints the <count> files changed in the most of the current branch's last
-# <commits> commits, most first and ties in path order. Only files still in HEAD count. awk cuts
-# the list rather than head, whose early exit would fail the pipeline under pipefail.
+# <label...>: prints "created <label>" per label made. Existing labels keep their colours and
+# descriptions, since gh refuses to create a label twice without --force.
+ensure_labels() {
+  local existing label
+  existing=$(gh label list --limit 1000 --json name --jq '.[].name')
+  for label; do
+    if ! grep -qxF -- "$label" <<<"$existing"; then
+      gh label create "$label" >&2
+      echo "created $label"
+    fi
+  done
+}
+
+# <commits> <count>: ties print in path order, and only files still in HEAD count. awk cuts the
+# list rather than head, whose early exit would fail the pipeline under pipefail.
 hotspots() {
-  [[ $1 =~ ^[1-9][0-9]*$ && $2 =~ ^[1-9][0-9]*$ ]] || usage
+  [[ $1 =~ ^[1-9][0-9]*$ && $2 =~ ^[1-9][0-9]*$ ]] || usage hotspots
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git repository"
   git rev-parse --verify --quiet HEAD >/dev/null || die "no commits yet"
   git -c core.quotePath=false log -n "$1" --format= --name-only |
@@ -367,38 +335,19 @@ hotspots() {
     LC_ALL=C sort -t "$(printf '\t')" -k1,1nr -k2 | cut -f2- | awk -v max="$2" 'NR <= max'
 }
 
-# <parent>: prints open=<n>, the count of the parent issue's open sub-issues, then a
-# "<number> <type>" line per open one with no open blocker and no assignee, in sub-issue order.
-# --jq runs once per page and prints "<state> <free> <number> <type>" per sub-issue. The pages
-# are read in full before counting, so a failed call never prints open=0.
-frontier() {
-  local children
-  [[ $1 =~ ^[0-9]+$ ]] || die "frontier takes a parent issue number, not '$1'"
-  children=$(gh api --paginate "repos/{owner}/{repo}/issues/$1/sub_issues" --jq '.[] |
-    "\(.state) \(.issue_dependencies_summary.blocked_by == 0 and (.assignees | length) == 0) \(.number) \(
-      first(.labels[].name | select(startswith("wayfinder:")) | ltrimstr("wayfinder:")) // "-")"')
-  awk '$1 == "open" { n++ } $1 == "open" && $2 == "true" { lines = lines $3 " " $4 "\n" }
-    END { printf "open=%d\n%s", n, lines }' <<<"$children"
-}
-
-case "${1:-} ${2:-}" in
-  "sync ") main=$(main_checkout); sync_base "$main" true ;;
-  "status ") status ;;
-  "checks ") checks ;;
-  "settings "*) [ $# -eq 2 ] || usage; merge_settings "$2" ;;
-  "docs ") scaffold_docs ;;
-  "labels ") create_labels ;;
-  "open pr") [ $# -eq 3 ] || usage; open_pr "$3" ;;
-  "open head") [ $# -eq 3 ] || usage; open_head "$3" ;;
-  "open --no-tracker") [ $# -ge 4 ] || usage; open_branch false "${@:3}" ;;
-  "open "*) [ $# -ge 3 ] || usage; open_branch true "${@:2}" ;;
-  "reopen "*) [ $# -eq 2 ] || usage; reopen "$2" ;;
-  "close pr") [ $# -eq 3 ] || usage; close_pr "$3" ;;
-  "close prototype") [ $# -eq 3 ] || usage; close_prototype "$3" ;;
-  "close "*) [ $# -eq 2 ] || usage; close_branch "$2" ;;
-  "resolve --not-planned") [ $# -eq 4 ] || usage; resolve_issue "not planned" "$3" "$4" ;;
-  "resolve "*) [ $# -eq 3 ] || usage; resolve_issue completed "$2" "$3" ;;
-  "hotspots "*) [ $# -le 3 ] || usage; hotspots "${2:-100}" "${3:-20}" ;;
-  "frontier "*) [ $# -eq 2 ] || usage; frontier "$2" ;;
+cmd=${1:-}
+[ $# -eq 0 ] || shift
+case "$cmd ${1:-}" in
+  "open pr") [ $# -eq 2 ] || usage "open pr"; open_pr "$2" ;;
+  "open "*) [ $# -ge 2 ] || usage open; open_branch "$@" ;;
+  "status "*) [ $# -eq 0 ] || usage status; status ;;
+  "ship "*) ship "$@" ;;
+  "close "*) [ $# -eq 1 ] || usage close; close_branch "$1" ;;
+  "frontier "*) [ $# -eq 1 ] || usage frontier; frontier "$1" ;;
+  "resolve --not-planned") [ $# -eq 3 ] || usage resolve; resolve_issue "not planned" "$2" "$3" ;;
+  "resolve "*) [ $# -eq 2 ] || usage resolve; resolve_issue completed "$1" "$2" ;;
+  "labels "*) [ $# -ge 1 ] || usage labels; ensure_labels "$@" ;;
+  "hotspots "*) [ $# -le 2 ] || usage hotspots; hotspots "${1:-100}" "${2:-20}" ;;
+  "help "* | "--help "* | "-h "*) help ;;
   *) usage ;;
 esac
