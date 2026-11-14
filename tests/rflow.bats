@@ -107,7 +107,7 @@ head_pr() {
 @test "bad usage is refused" {
   # shellcheck disable=SC2086 # word splitting of $args is the point
   for args in "" "tag" "sync x" "open" "open feat" "open --no-tracker feat" "open pr" "open pr 1 2" "open head" "open head 1 2" "reopen" "reopen a b" \
-    "status x" "checks x" "docs x" "settings" "settings a b" "labels x" "close" "close a b" "close pr" \
+    "status x" "checks x" "docs x" "settings" "settings a b" "labels x" "close" "close a b" "close pr" "close prototype" \
     "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" "resolve --not-planned 1 a b" \
     "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3" "frontier" "frontier 1 2"; do
     run rflow $args
@@ -117,6 +117,7 @@ head_pr() {
     has "open head <number|url>"
     has "open [--no-tracker] <feat|fix|docs|chore|prototype> <title...>"
     has "reopen <branch>"
+    has "close prototype <branch>"
     has "resolve [--not-planned] <issue> <file>"
     has "frontier <parent>"
     has "| labels |"
@@ -984,6 +985,37 @@ child() {
   [ "$status" -eq 0 ]
   [ -d "$wt" ]
   branch_exists feat/x
+}
+
+@test "close prototype commits every file, pushes, and removes the worktree" {
+  wt=$(rflow open prototype x)
+  echo u >"$wt/u.txt"
+  run rflow close prototype prototype/x
+  [ "$status" -eq 0 ]
+  has "pushed prototype/x at $(git rev-parse --short origin/prototype/x)"
+  [ "$(git log -1 --format=%s origin/prototype/x)" = "prototype: x" ]
+  [ ! -e "$wt" ]
+  no_branch prototype/x
+}
+
+@test "close prototype pushes a worktree with nothing new to commit" {
+  wt=$(rflow open prototype x)
+  commit "$wt" w.txt
+  run rflow close prototype prototype/x
+  [ "$status" -eq 0 ]
+  [ "$(git log -1 --format=%s origin/prototype/x)" = w.txt ]
+  [ ! -e "$wt" ]
+}
+
+@test "close prototype takes only a prototype/ branch that a worktree holds" {
+  rflow open feat x
+  run rflow close prototype feat/x
+  [ "$status" -eq 1 ]
+  has "takes a prototype/ branch"
+  git branch prototype/y
+  run rflow close prototype prototype/y
+  [ "$status" -eq 1 ]
+  has "no worktree holds prototype/y"
 }
 
 @test "close pr removes the pull request's worktree and takes only a number" {

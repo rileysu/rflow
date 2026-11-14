@@ -13,7 +13,7 @@ die() {
 }
 
 usage() {
-  die "usage: rflow sync | status | checks | settings <template> | docs | labels | open [--no-tracker] <${TYPES// /|}> <title...> | open pr <number|url> | open head <number|url> | reopen <branch> | close <branch> | close pr <number> | resolve [--not-planned] <issue> <file> | hotspots [commits] [count] | frontier <parent>"
+  die "usage: rflow sync | status | checks | settings <template> | docs | labels | open [--no-tracker] <${TYPES// /|}> <title...> | open pr <number|url> | open head <number|url> | reopen <branch> | close <branch> | close prototype <branch> | close pr <number> | resolve [--not-planned] <issue> <file> | hotspots [commits] [count] | frontier <parent>"
 }
 
 # The main checkout's path, from the main checkout or any linked worktree.
@@ -327,6 +327,21 @@ close_branch() {
   echo "removed ${path:+$path and }branch $branch"
 }
 
+# Commits everything in a prototype worktree and pushes it before closing, so the prototype stays on origin.
+close_prototype() {
+  local branch=$1 main path
+  [[ $branch == prototype/* ]] || die "close prototype takes a prototype/ branch, not '$branch'"
+  main=$(main_checkout)
+  cd "$main"
+  path=$(branch_worktree "$branch")
+  [ -n "$path" ] || die "no worktree holds $branch"
+  git -C "$path" add -A
+  git -C "$path" diff --cached --quiet || git -C "$path" commit --quiet -m "prototype: ${branch#prototype/}"
+  git -C "$path" push --quiet -u origin "$branch" >&2
+  echo "pushed $branch at $(git -C "$path" rev-parse --short HEAD)"
+  close_branch "$branch"
+}
+
 close_pr() {
   local main path
   [[ $1 =~ ^[0-9]+$ ]] || die "close pr takes a pull request number, not '$1'"
@@ -379,6 +394,7 @@ case "${1:-} ${2:-}" in
   "open "*) [ $# -ge 3 ] || usage; open_branch true "${@:2}" ;;
   "reopen "*) [ $# -eq 2 ] || usage; reopen "$2" ;;
   "close pr") [ $# -eq 3 ] || usage; close_pr "$3" ;;
+  "close prototype") [ $# -eq 3 ] || usage; close_prototype "$3" ;;
   "close "*) [ $# -eq 2 ] || usage; close_branch "$2" ;;
   "resolve --not-planned") [ $# -eq 4 ] || usage; resolve_issue "not planned" "$3" "$4" ;;
   "resolve "*) [ $# -eq 3 ] || usage; resolve_issue completed "$2" "$3" ;;
