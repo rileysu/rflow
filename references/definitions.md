@@ -1,6 +1,3 @@
-# Seam
-
-A seam is the location of an interface, between an implementation and its consumers, such as tests and callers, who never reach inside. It applies at any level whether it be an API or a utility module.
 
 # Layer
 
@@ -25,3 +22,23 @@ A subagent or subagents that continue working in the background while foreground
 # Primary Source
 
 The original, first-party document conveying and owning a specific fact. Eg, official docs, source code, specs, first-party APIs.
+
+# Module
+
+Anything with an interface and a local implementation regardless of scale. Examples include, a function, class, package, or a feature spanning several layers.
+
+# Deep Modules
+
+Modules with rich behaviour (complex algorithms, behaviour, state management or edge cases) coupled with a simple interface (minimal, simply structured parameters, few methods, low cognitive load).
+
+# Interface
+
+Everything a caller must know to use a module correctly. This covers the type signature as well as invariants, ordering constraints, error modes, required configuration and performance characteristics.
+
+# Seam
+
+The place where a consumer receives an implementation through an interface, so the implementation can change without editing the consumer, such as a parameter typed by the interface. It applies at any level whether it be an API or a utility module.
+
+# Implementation
+
+The code behind an interface that produces the behaviour its consumers see. A module has an implementation and is not one.
