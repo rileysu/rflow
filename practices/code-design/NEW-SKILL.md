@@ -29,16 +29,17 @@ Always ask:
 
 Always ask:
 
-- Would an abstraction's benefit, now and later, outweigh its cost to build and maintain?
-- Are we repeating logic that one general module could hold?
+- Does a need we have today justify the abstraction's cost to build and maintain?
+- Is the same piece of knowledge held in more than one place?
 
 ### Interface
 
 Always ask:
 
-- Can we reduce the number of methods?
+- Does the interface make common cases simple?
 - Can we simplify parameters?
 - Can we abstract more complexity?
+- Can the types make invalid states impossible, with input parsed once at the edge?
 
 ### Implementation
 
@@ -58,5 +59,5 @@ Always ask:
 
 Always avoid:
 
-- Testing against set values
+- Tests that restate the code, such as checking a constant equals the value it was set to
 - Testing against a specific implementation
