@@ -7,7 +7,7 @@ description: Codebase design. Use when designing or restructuring a module's int
 
 # Codebase Design
 
-You are designing a maintainable codebase and not a oneshot solution.
+You are designing a maintainable codebase and not a one-shot solution.
 
 Give each module a single responsibility, and restructure first when a change would spread one responsibility across modules or give a module a second one. Structure the code as a functional core with an imperative shell. Test each module through its interface, and inject/mock anything that would be unsafe, unreliable or impossible to test otherwise.
 
@@ -17,25 +17,26 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Principles for Designing
 
-### Architecture
+### Boundaries
 
 Always ask:
 
-- Can we modularize and seperate concerns more effectively?
-- Can we enforce dependency inversion through effective interfaces better?
-- Can we reduce coupling?
-- Would the benefits of abstraction now and in the future outweight the cost of implementation and maintenance?
-- Does KISS negate the need for a module?
-- Are we repeating logic or similar logic that could be modularised and generalised?
-- Are our dependencies well maintained and a common choice for the community?
-- Can we easily swap modules out if needed? How can we be sure it still works?
-- Should we improve the codebase first?
+- Can we separate concerns so each module has one responsibility?
+- Do modules depend on each other's interfaces rather than internals?
+- Can we reduce coupling so a module can be swapped out?
+
+### Abstraction
+
+Always ask:
+
+- Would an abstraction's benefit, now and later, outweigh its cost to build and maintain?
+- Are we repeating logic that one general module could hold?
 
 ### Interface
 
 Always ask:
 
-- Can we reduce number of methods?
+- Can we reduce the number of methods?
 - Can we simplify parameters?
 - Can we abstract more complexity?
 
@@ -43,7 +44,7 @@ Always ask:
 
 Always ask:
 
-- Is there a well maintained library that does the same thing? 
+- Is there a well maintained, widely used library that does this?
 - Is this an X, Y problem? Do we have primary evidence for this approach?
 - Can we get 80% of the outcome with 20% of the code?
 
@@ -53,6 +54,7 @@ Always ask:
 
 - Are we testing as much of the spec and edge cases as we can?
 - Are we avoiding testing the same thing?
+- How can we be sure a module still works after a swap?
 
 Always avoid:
 
