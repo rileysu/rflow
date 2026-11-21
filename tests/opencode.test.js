@@ -324,7 +324,7 @@ const practiceCopies = [
   { name: "domain-modeling", files: ["ADR-FORMAT.md", "GLOSSARY-FORMAT.md", "SKILL.md"] },
   { name: "diagnosing-bugs", files: ["SKILL.md", "scripts/hitl-loop.template.sh"] },
   { name: "codebase-design", files: ["DEEPENING.md", "DESIGN-IT-TWICE.md", "SKILL.md"] },
-  { name: "code-review", files: ["SKILL.md", "smells.md"] },
+  { name: "code-review", files: ["SKILL.md"] },
   { name: "tdd", files: ["SKILL.md", "mocking.md", "tests.md"] },
   { name: "pr", files: ["CREDITS.md", "SKILL.md"] },
   { name: "research", files: ["SKILL.md"] },

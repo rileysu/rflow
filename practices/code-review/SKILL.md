@@ -27,7 +27,7 @@ Standards asks whether the scope follows the files that document how the repo is
 
 Smells asks whether the scope contains any smells. Use twelve of Fowler's code smells (_Refactoring_, ch. 3). A smell finding names the smell and quotes the part of the scope that shows it.
 
-Read `${CLAUDE_SKILL_DIR}/smells.md` for the definition of each of the twelve.
+Read `${CLAUDE_PLUGIN_ROOT}/practices/code-design/SKILL.md` for the definition of each of the twelve.
 
 A documented standard that allows for exceptions negates a finding. Every finding is marked a hard violation or a judgement call depending on reasonable judgement of severity. Skip anything tooling enforces.
 
