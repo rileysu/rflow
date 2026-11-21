@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- `code-review` starts each of its questions as an `rflow:reviewer` agent, which reads the scope with Read, Grep, Glob and Bash only and returns at most 10 ranked findings, or the report shape its brief asks for.
+- `code-review` replaces its Smells question with Design, which checks the scope against the principles in `code-design` as well as its twelve smells.
+- The OpenCode plugin registers every agent in `agents/` as a subagent under the same `rflow:<name>` id, denying every tool its `tools` list leaves out. On an OpenCode without the V2 agent domain it logs one line and registers the skills as before.
+
 ## 0.7.0
 
 - One install delivers everything. rflow has no `mattpocock-skills` dependency in either harness and holds its own copies of the 13 skills it references, each with a header naming its upstream path, commit, licence and rflow's changes. The other 14 skills of that package are no longer installed by rflow. Claude Code users update rflow in every project that has it, then run `claude plugin prune` to remove the old dependency, so that each model-invoked skill is active once. The update comes first because prune lists `mattpocock-skills` while a project-scope install of rflow 0.6.0 still uses it. OpenCode users have nothing to clean up, since the old package goes away on update.

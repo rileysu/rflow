@@ -22,8 +22,10 @@ function packedFiles() {
 }
 
 /**
- * A fake V2 `ctx` whose `skill.transform` and `command.transform` record every
- * skill and command added, and whose `session.prompt` records every prompt.
+ * A fake V2 `ctx` whose `skill.transform`, `agent.transform` and
+ * `command.transform` record every skill, agent and command added, and whose
+ * `session.prompt` records every prompt. Its agent draft creates an agent on
+ * the first `update` of an id, as OpenCode's does.
  */
 function fakeContext() {
   /** @type {Array<Record<string, unknown>>} */
@@ -39,6 +41,14 @@ function fakeContext() {
     update: () => {},
     remove: () => {},
   };
+  /** @type {Map<string, Record<string, any>>} */
+  const agents = new Map();
+  const agentEditor = {
+    update: (id, update) => {
+      if (!agents.has(id)) agents.set(id, { id, mode: "all", hidden: false, request: { headers: {}, body: {} }, permissions: [] });
+      update(agents.get(id));
+    },
+  };
   const commandEditor = { add: (command) => commands.push(command) };
   const transform = (editor) => async (callback) => {
     callback(editor);
@@ -46,6 +56,7 @@ function fakeContext() {
   };
   const ctx = {
     skill: { transform: transform(skillEditor) },
+    agent: { transform: transform(agentEditor) },
     command: { transform: transform(commandEditor) },
     session: {
       prompt: async (input) => {
@@ -53,7 +64,14 @@ function fakeContext() {
       },
     },
   };
-  return { ctx, skills, commands, prompts };
+  return { ctx, skills, agents, commands, prompts };
+}
+
+/** Runs `setup` and returns the recorded agents keyed by id. */
+async function registeredAgents() {
+  const { ctx, agents } = fakeContext();
+  await plugin.setup(ctx);
+  return agents;
 }
 
 /** Runs `setup` and returns the recorded skills keyed by id. */
@@ -476,4 +494,55 @@ test("the packed plugin holds each copied practice with exactly its supporting f
     );
   }
   assert.deepEqual(paths.filter((path) => path.endsWith("openai.yaml")), []);
+});
+
+test("every agent in agents/ registers as an rflow:<file name> subagent with its body as the system prompt", async () => {
+  const agents = await registeredAgents();
+  const agentNames = readdirSync(join(repoRoot, "agents")).map((file) => file.replace(/\.md$/, ""));
+
+  assert.deepEqual([...agents.keys()].sort(), agentNames.map((name) => `rflow:${name}`).sort());
+  const reviewer = agents.get("rflow:reviewer");
+  assert.equal(reviewer.name, "reviewer");
+  assert.equal(reviewer.mode, "subagent");
+  assert.match(reviewer.description, /^Answers one code review question/);
+  assert.match(reviewer.system, /^\n?# Reviewer\n/);
+  assert.doesNotMatch(reviewer.system, /^---/);
+});
+
+test("an agent's tools list becomes deny-all plus an allow per listed tool, so the reviewer cannot edit or delegate", async () => {
+  const reviewer = (await registeredAgents()).get("rflow:reviewer");
+
+  assert.deepEqual(reviewer.permissions[0], { action: "*", resource: "*", effect: "deny" });
+  const allowed = reviewer.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
+  assert.deepEqual(allowed.sort(), ["external_directory", "glob", "grep", "read", "shell"]);
+  for (const rule of reviewer.permissions) assert.equal(rule.resource, "*");
+});
+
+test("code-review starts each reviewer through OpenCode's subagent tool by a registered agent id", async () => {
+  const { ctx, skills, agents } = fakeContext();
+  await plugin.setup(ctx);
+  const codeReview = skills.find((skill) => skill.id === "rflow:code-review").content;
+
+  assert.match(codeReview, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
+  assert.doesNotMatch(codeReview, /subagent_type/);
+  for (const [, id] of codeReview.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
+});
+
+test("a ctx without agent.transform logs one line and still registers skills and commands", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const { ctx, skills, commands } = fakeContext();
+  delete ctx.agent;
+
+  await plugin.setup(ctx);
+
+  assert.equal(warn.mock.calls.length, 1);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /no V2 agent domain/);
+  assert.ok(skills.length > 0);
+  assert.ok(commands.length > 0);
+});
+
+test("the packed plugin holds every agent file", () => {
+  const packed = new Set(packedFiles().map((file) => file.path));
+
+  for (const name of readdirSync(join(repoRoot, "agents"))) assert.ok(packed.has(`agents/${name}`), name);
 });

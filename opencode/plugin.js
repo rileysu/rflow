@@ -2,7 +2,8 @@
 // rflow's OpenCode V2 plugin. It registers every rflow skill in `skills/` and
 // `practices/` under its Claude Code id, `rflow:<name>`, with Claude Code's
 // wording rewritten for OpenCode through the rewrite table (docs/adr/0001), and
-// gives each user-invoked skill a slash command of the same name.
+// gives each user-invoked skill a slash command of the same name. It registers
+// every agent in `agents/` as an OpenCode subagent with the same id.
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,11 +24,30 @@ import { rewriteTable } from "./rewrite-table.js";
  */
 
 /**
- * The frontmatter keys rflow reads from a SKILL.md.
+ * The frontmatter keys rflow reads from a SKILL.md or an agent file.
  * @typedef {object} Frontmatter
  * @property {string} name
  * @property {string} description
  * @property {boolean} disableModelInvocation
+ * @property {string[] | undefined} tools Claude Code tool names, or undefined when the file sets none
+ */
+
+/**
+ * One rule of OpenCode's `PermissionV2Ruleset`.
+ * @typedef {object} PermissionRule
+ * @property {string} action
+ * @property {string} resource
+ * @property {"allow" | "deny" | "ask"} effect
+ */
+
+/**
+ * The fields of OpenCode's `AgentV2Info` that rflow sets.
+ * @typedef {object} AgentInfo
+ * @property {string} name
+ * @property {string} description
+ * @property {string} system
+ * @property {"subagent" | "primary" | "all"} mode
+ * @property {PermissionRule[]} permissions
  */
 
 // OpenCode installs plugins into a cache path that changes on each update, so
@@ -61,13 +81,13 @@ function rewrite(content, context) {
 }
 
 /**
- * Splits a SKILL.md into its frontmatter and body. It reads the unindented
- * `key: value` lines, with a value optionally wrapped in double quotes, and
- * skips indented lines, such as the entries of a `metadata:` block.
+ * Splits a SKILL.md or an agent file into its frontmatter and body. It reads
+ * the unindented `key: value` lines, with a value optionally wrapped in double
+ * quotes, and skips indented lines, such as the entries of a `metadata:` block.
  * @param {string} text
  * @returns {{ frontmatter: Frontmatter, body: string }}
  */
-function parseSkillFile(text) {
+function parseMarkdownFile(text) {
   const match = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   /** @type {Map<string, string>} */
   const fields = new Map();
@@ -80,6 +100,7 @@ function parseSkillFile(text) {
       name: fields.get("name") ?? "",
       description: fields.get("description") ?? "",
       disableModelInvocation: fields.get("disable-model-invocation") === "true",
+      tools: fields.get("tools")?.split(",").map((tool) => tool.trim()).filter(Boolean),
     },
     body: text.slice(match?.[0].length ?? 0),
   };
@@ -92,7 +113,7 @@ function parseSkillFile(text) {
  * @returns {SkillInfo}
  */
 function readSkill(skillDir) {
-  const { frontmatter, body } = parseSkillFile(readFileSync(join(skillDir, "SKILL.md"), "utf8"));
+  const { frontmatter, body } = parseMarkdownFile(readFileSync(join(skillDir, "SKILL.md"), "utf8"));
   const id = `rflow:${basename(skillDir)}`;
   return {
     id,
@@ -102,6 +123,69 @@ function readSkill(skillDir) {
     path: join(skillDir, "SKILL.md"),
     content: rewrite(body, { pluginRoot: packageRoot, skillDir }),
   };
+}
+
+/**
+ * The OpenCode permission actions each Claude Code tool name stands for.
+ * Claude Code's Read reaches any path, so it also allows OpenCode's
+ * `external_directory`, which an agent needs to read a sibling worktree.
+ * @type {ReadonlyMap<string, readonly string[]>}
+ */
+const toolActions = new Map([
+  ["Read", ["read", "external_directory"]],
+  ["Grep", ["grep"]],
+  ["Glob", ["glob"]],
+  ["Bash", ["shell"]],
+  ["Edit", ["edit"]],
+  ["Write", ["edit"]],
+  ["WebFetch", ["webfetch"]],
+  ["WebSearch", ["websearch"]],
+  ["Agent", ["subagent"]],
+  ["Skill", ["skill"]],
+]);
+
+/**
+ * OpenCode permission rules for a Claude Code `tools` list. Without a list an
+ * agent keeps every tool, as in Claude Code. With one it is denied everything
+ * and allowed each listed tool's actions.
+ * @param {string[] | undefined} tools
+ * @returns {PermissionRule[]}
+ */
+function toolPermissions(tools) {
+  if (tools === undefined) return [];
+  const actions = new Set(tools.flatMap((tool) => toolActions.get(tool) ?? []));
+  return [
+    { action: "*", resource: "*", effect: "deny" },
+    ...[...actions].map((action) => ({ action, resource: "*", effect: /** @type {const} */ ("allow") })),
+  ];
+}
+
+/**
+ * The OpenCode subagent in an agent file, with id `rflow:<file name>` and its
+ * system prompt rewritten.
+ * @param {string} agentFile absolute path of the agent's markdown file
+ * @returns {{ id: string, info: AgentInfo }}
+ */
+function readAgent(agentFile) {
+  const { frontmatter, body } = parseMarkdownFile(readFileSync(agentFile, "utf8"));
+  const id = `rflow:${basename(agentFile, ".md")}`;
+  return {
+    id,
+    info: {
+      name: frontmatter.name || id,
+      description: frontmatter.description,
+      system: rewrite(body, { pluginRoot: packageRoot, skillDir: dirname(agentFile) }),
+      mode: "subagent",
+      permissions: toolPermissions(frontmatter.tools),
+    },
+  };
+}
+
+/** @param {string} root */
+function markdownFiles(root) {
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => join(root, entry.name));
 }
 
 /** @param {string} root */
@@ -147,10 +231,17 @@ function childDirectories(root) {
  */
 
 /**
+ * OpenCode's agent draft. `update` creates the agent when the id is new.
+ * @typedef {object} AgentEditor
+ * @property {(id: string, update: (agent: AgentInfo) => void) => void} update
+ */
+
+/**
  * The parts of OpenCode's V2 plugin context rflow uses. An OpenCode older than
- * 2.1 lacks the `skill` or `command` domain.
+ * 2.1 lacks the `skill`, `agent` or `command` domain.
  * @typedef {object} PluginContext
  * @property {{ transform: (edit: (editor: SkillEditor) => void) => Promise<void> | void }} [skill]
+ * @property {{ transform: (edit: (editor: AgentEditor) => void) => Promise<void> | void }} [agent]
  * @property {{ transform: (edit: (editor: CommandEditor) => void) => Promise<void> | void }} [command]
  * @property {{ prompt: (input: PromptInput) => Promise<unknown> }} session
  */
@@ -193,6 +284,20 @@ export default {
     await ctx.skill.transform((editor) => {
       for (const skill of skills) editor.add(skill);
     });
+    if (typeof ctx.agent?.transform === "function") {
+      const agents = markdownFiles(join(packageRoot, "agents")).map(readAgent);
+      await ctx.agent.transform((editor) => {
+        for (const { id, info } of agents) {
+          editor.update(id, (agent) => {
+            const { permissions, ...fields } = info;
+            Object.assign(agent, fields);
+            agent.permissions.push(...permissions);
+          });
+        }
+      });
+    } else {
+      console.warn(`rflow: this OpenCode has no V2 agent domain, so its subagents, such as rflow:reviewer, are unregistered. ${versionNote}`);
+    }
     if (typeof ctx.command?.transform !== "function") {
       console.warn(`rflow: this OpenCode has no V2 command domain, so the flows have no slash commands. ${versionNote}`);
       return;

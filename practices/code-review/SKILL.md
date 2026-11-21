@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Routing
 
-Use foreground agents started in the same turn for each question. Each reviews the entirety of the selected scope itself to answer its assigned question.
+Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Each reviewer reads the entire scope itself and answers only its assigned question. The reviewer's definition holds its tools and report format, so its brief names the question as this skill defines it, the scope's bounds as git refs, the worktree to read from, and the files the question rests on.
 
 ## Questions
 
@@ -23,13 +23,11 @@ Use foreground agents started in the same turn for each question. Each reviews t
 
 Standards asks whether the scope follows the files that document how the repo is written as described in `domain-modelling`. A breach cites the file, location inside the file and the rule, and only a breach can be a hard violation.
 
-### Smells
+### Design
 
-Smells asks whether the scope contains any smells. Use twelve of Fowler's code smells (_Refactoring_, ch. 3). A smell finding names the smell and quotes the part of the scope that shows it.
+Design asks whether the scope follows the standards described in `code-design`. A finding names the principle or smell it breaks.
 
-Read `${CLAUDE_PLUGIN_ROOT}/practices/code-design/SKILL.md` for the definition of each of the twelve.
-
-A documented standard that allows for exceptions negates a finding. Every finding is marked a hard violation or a judgement call depending on reasonable judgement of severity. Skip anything tooling enforces.
+A documented standard that allows for exceptions negates a finding if appropriate. Skip anything current tooling actively enforces.
 
 ### Spec
 
@@ -40,5 +38,5 @@ This question can be skipped if no source artifact exists.
 ## Process
 
 1. Resolve the desired scope and determine a clean way to express its bounds to subagents. Gather the artifacts used to design the selected scope if it exists. If there is any ambiguity ask the user for clarifaction but try to resolve it yourself if possible.
-2. Brief and start a foreground agent for each question available.
+2. Brief and start a reviewer for each question available, following `${CLAUDE_SKILL_DIR}/agent-question.md` for each brief. This step is done when every reviewer's report is in.
 3. Combine all findings together for a final report with a section like `## Question` for each question and the findings below.

@@ -43,6 +43,12 @@ export const rewriteTable = [
   { claude: "`$ARGUMENTS` holds", opencode: "The text typed after the command holds" },
   { claude: "`$ARGUMENTS`", opencode: "the text typed after the command" },
   { claude: "one Agent call each", opencode: "one `subagent` tool call each" },
+  // The plugin registers each agent in `agents/` under the same id, and
+  // OpenCode's `subagent` tool picks one by its `agent` parameter.
+  {
+    claude: 'through the Agent tool with `subagent_type: "rflow:reviewer"`',
+    opencode: 'through the `subagent` tool with `agent: "rflow:reviewer"`',
+  },
   {
     claude: "one background Agent call",
     opencode: "one `subagent` tool call with `background: true`",
