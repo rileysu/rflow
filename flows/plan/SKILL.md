@@ -41,6 +41,6 @@ When the topic is itself a Report, close it once planning ends with a comment th
 
 3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Done when the user approves the shape, tickets and seams.
 
-4. Call the Skill tool with `rflow:finish-deliverable` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
+4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
 5. Call the Skill tool with `rflow:ticket-writing` to publish every approved issue, then list each one's number and title.
