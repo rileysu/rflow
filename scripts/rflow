@@ -36,6 +36,7 @@ rflow <command>, where values print to stdout as key=value lines and errors to s
   close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin or in a merged pull request.
   frontier <issue>  Prints open=<count of open sub-issues>, then <number> <labels> <title>, tab separated, per open sub-issue that nothing blocks and nobody is assigned.
   resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, then closes it.
+  ticket [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>.
   labels <label...>  Creates each label the repository lacks.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
   help  Prints this text.
@@ -308,6 +309,65 @@ resolve_issue() {
   gh issue close "$issue" --reason "$reason" >&2
 }
 
+# <value>: fails unless the value is an issue number, digits only.
+issue_number() {
+  [[ $1 =~ ^[0-9]+$ ]] || die "ticket takes an issue number, not '$1'"
+}
+
+# [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>:
+# reuses the open issue with the same title, so a run again after a failure opens no second issue
+# and adds only the parent link and blockers still missing. The REST API names an issue by number
+# in the path and by database id in the body. Each listing is read in full before it is searched,
+# since a search that stops early would fail the listing under pipefail.
+ticket() {
+  local parent="" blockers="" title="" body="" labels=() found number id children existing blocker blocker_id
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --parent) [ $# -ge 2 ] || usage ticket; issue_number "$2"; parent=$2; shift 2 ;;
+      --blocked-by) [ $# -ge 2 ] || usage ticket; issue_number "$2"; blockers="$blockers $2"; shift 2 ;;
+      --label) [ $# -ge 2 ] || usage ticket; labels+=(-f "labels[]=$2"); shift 2 ;;
+      --title) [ $# -ge 2 ] || usage ticket; title=$2; shift 2 ;;
+      --body-file) [ $# -ge 2 ] || usage ticket; body=$2; shift 2 ;;
+      *) usage ticket ;;
+    esac
+  done
+  [ -n "$title" ] && [ -n "$body" ] || usage ticket
+  [ -s "$body" ] || die "$body is missing or empty, so there is no issue body to post"
+  [[ $title != *$'\t'* && $title != *$'\n'* ]] || die "the title holds a tab or newline, which an issue title cannot"
+  found=$(gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" \
+    --jq '.[] | select(.pull_request == null) | [.number, .id, .title] | @tsv') ||
+    die "could not list the open issues"
+  read -r number id <<<"$(T=$title awk -F '\t' '$3 == ENVIRON["T"] && !done { print $1, $2; done = 1 }' <<<"$found")"
+  if [ -z "$number" ]; then
+    found=$(gh api --method POST "repos/{owner}/{repo}/issues" -f "title=$title" -F "body=@$body" --jq '"\(.number) \(.id)"') ||
+      die "could not open the issue"
+    read -r number id <<<"$found"
+  fi
+  if [ ${#labels[@]} -gt 0 ]; then
+    gh api --method POST "repos/{owner}/{repo}/issues/$number/labels" "${labels[@]}" >/dev/null ||
+      die "opened issue #$number, but could not label it; run rflow ticket again"
+  fi
+  if [ -n "$parent" ]; then
+    children=$(gh api --paginate "repos/{owner}/{repo}/issues/$parent/sub_issues" --jq '.[].number') ||
+      die "could not list the sub-issues of #$parent"
+    if ! grep -qxF "$number" <<<"$children"; then
+      gh api --method POST "repos/{owner}/{repo}/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
+        die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
+    fi
+  fi
+  if [ -n "$blockers" ]; then
+    existing=$(gh api --paginate "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by" --jq '.[].number') ||
+      die "could not list the blockers of #$number"
+    for blocker in $blockers; do
+      ! grep -qxF "$blocker" <<<"$existing" || continue
+      blocker_id=$(gh api "repos/{owner}/{repo}/issues/$blocker" --jq .id) || die "could not read issue #$blocker"
+      gh api --method POST "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by" -F "issue_id=$blocker_id" >/dev/null ||
+        die "opened issue #$number, but could not block it by #$blocker; run rflow ticket again"
+    done
+  fi
+  echo "issue=$number"
+}
+
 # <label...>: prints "created <label>" per label made. Existing labels keep their colours and
 # descriptions, since gh refuses to create a label twice without --force.
 ensure_labels() {
@@ -346,6 +406,7 @@ case "$cmd ${1:-}" in
   "frontier "*) [ $# -eq 1 ] || usage frontier; frontier "$1" ;;
   "resolve --not-planned") [ $# -eq 3 ] || usage resolve; resolve_issue "not planned" "$2" "$3" ;;
   "resolve "*) [ $# -eq 2 ] || usage resolve; resolve_issue completed "$1" "$2" ;;
+  "ticket "*) ticket "$@" ;;
   "labels "*) [ $# -ge 1 ] || usage labels; ensure_labels "$@" ;;
   "hotspots "*) [ $# -le 2 ] || usage hotspots; hotspots "${1:-100}" "${2:-20}" ;;
   "help "* | "--help "* | "-h "*) help ;;

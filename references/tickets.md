@@ -30,6 +30,16 @@ An Implementation ticket with no parent ships as its own pull request.
 
 Each issue that ships a pull request, being a spec or an Implementation ticket with no parent, carries a kind. The kind is the branch type the pull request ships on, one of those `rflow help` lists for `open`, chosen by what the change mainly does. The `prototype` branch type belongs to Prototype tickets.
 
+# Labels
+
+Labels carry the type, session and kind on GitHub. Flows apply them by the names below, and `/rflow:setup` creates every one.
+
+| Label | Carried by |
+| --- | --- |
+| `type:<type>`, one per row of the Types table in lower case, eg `type:implementation` | Every ticket |
+| `session:afk`, `session:hitl` | Every ticket |
+| `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
+
 # Reports
 
 A Report ticket says what someone saw or wants, in their own words. Any session or person files one for anything out of scope of the current ticket, with whatever evidence is already at hand and with no parent.

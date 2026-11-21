@@ -59,10 +59,10 @@ Setup runs every step below in one go, with no question for the user. It always 
 
    It prints the one-line `README.md` it creates in each directory and leaves every existing file alone.
 
-6. Create the labels rflow applies. This is setup's first `gh` command, so in a repo with no GitHub remote it fails here.
+6. Create the labels rflow applies, which are every label the Labels section of `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` names. This is setup's first `gh` command, so in a repo with no GitHub remote it fails here.
 
    ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" labels
+   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" labels '<label>' '<label>' ...
    ```
 
    It creates only the labels the repo lacks and prints `created <label>` for each, which you report.

@@ -15,8 +15,10 @@ setup() {
   # `issue view` $GH_ISSUE_JSON through --jq. `pr list` answers $GH_MERGED_PRS_JSON for
   # --state merged and $GH_OPEN_PRS_JSON otherwise, and `pr create` prints pull request 9's URL.
   # `pr checks` takes its outcome from $GH_CHECKS, one word per call with the last repeating:
-  # none, pending, fail or pass. `api` answers $GH_API_JSON, one JSON array per page, and
-  # `label list` $GH_LABELS_JSON.
+  # none, pending, fail or pass. `api` routes by method and path. A POST to issues creates issue 21
+  # with database id 2100, and any other POST answers {}. A GET of sub_issues answers $GH_API_JSON,
+  # one JSON array per page, of open issues $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON,
+  # and of issues/<n> its database id <n>00. `label list` answers $GH_LABELS_JSON.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -51,7 +53,18 @@ case "$1 $2" in
       fail) echo "test	fail"; exit 1 ;;
       *) echo "test	pass" ;;
     esac ;;
-  "api "*) answer "$GH_API_JSON" "$@" ;;
+  "api "*)
+    path=$(printf '%s\n' "$@" | grep '^repos/' || true)
+    case " $* " in *" --method POST "*) method=POST ;; *) method=GET ;; esac
+    case $method:$path in
+      POST:*/issues) answer '{"number":21,"id":2100}' "$@" ;;
+      POST:*) answer '{}' "$@" ;;
+      GET:*/sub_issues) answer "${GH_API_JSON:-[]}" "$@" ;;
+      GET:*/issues\?*) answer "${GH_OPEN_ISSUES_JSON:-[]}" "$@" ;;
+      GET:*/dependencies/blocked_by) answer "${GH_BLOCKERS_JSON:-[]}" "$@" ;;
+      GET:*/issues/*) answer "{\"id\":${path##*/}00}" "$@" ;;
+      *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
+    esac ;;
   "label list") answer "${GH_LABELS_JSON:-[]}" "$@" ;;
   "issue comment" | "issue close" | "label create") ;;
   *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
@@ -809,6 +822,75 @@ label create needs triage" ]
   [ "$status" -ne 0 ]
   has "no git remotes found"
   lacks "created"
+}
+
+@test "ticket opens an issue from the title and body, labels it and prints its number" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --label type:implementation --label 'session:afk' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF -- "--method POST repos/{owner}/{repo}/issues -f title=Add login -F body=@$BATS_TEST_TMPDIR/body.md" "$CALLS"
+  grep -qF -- "--method POST repos/{owner}/{repo}/issues/21/labels -f labels[]=type:implementation -f labels[]=session:afk" "$CALLS"
+  run ! grep -q "sub_issues\|blocked_by" "$CALLS"
+}
+
+@test "ticket makes the issue a sub-issue of the parent and blocked by each blocker, by database id" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --parent 22 --blocked-by 19 --blocked-by 20 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF -- "--method POST repos/{owner}/{repo}/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
+  grep -qF -- "--method POST repos/{owner}/{repo}/issues/21/dependencies/blocked_by -F issue_id=1900" "$CALLS"
+  grep -qF -- "--method POST repos/{owner}/{repo}/issues/21/dependencies/blocked_by -F issue_id=2000" "$CALLS"
+  run ! grep -q "/labels" "$CALLS"
+}
+
+@test "ticket run again reuses the open issue with the same title and adds only the links it lacks" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_OPEN_ISSUES_JSON='[{"number":18,"id":1800,"title":"Add login","pull_request":{}},{"number":16,"id":1600,"title":"Add login form"},{"number":17,"id":1700,"title":"Add login"}]'
+  export GH_API_JSON='[{"number":17}]' GH_BLOCKERS_JSON='[{"number":19}]'
+  run rflow ticket --parent 22 --blocked-by 19 --blocked-by 20 --label session:afk --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=17" ]
+  run ! grep -qF "title=Add login" "$CALLS"
+  run ! grep -qF "sub_issue_id=" "$CALLS"
+  [ "$(grep -c "dependencies/blocked_by -F" "$CALLS")" -eq 1 ]
+  grep -qF "issues/17/dependencies/blocked_by -F issue_id=2000" "$CALLS"
+  grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
+}
+
+@test "ticket refuses a missing or empty body file and a title with a tab or newline before calling gh" {
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/none.md"
+  [ "$status" -eq 1 ]
+  has "none.md is missing or empty"
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  for title in $'Add\tlogin' $'Add\nlogin'; do
+    run rflow ticket --title "$title" --body-file "$BATS_TEST_TMPDIR/body.md"
+    [ "$status" -eq 1 ]
+    has "tab or newline"
+  done
+  [ ! -e "$CALLS" ]
+}
+
+@test "ticket takes only issue numbers for the parent and blockers" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --parent '#22' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "ticket takes an issue number, not '#22'"
+  run rflow ticket --blocked-by '19 20' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "ticket takes an issue number, not '19 20'"
+  [ ! -e "$CALLS" ]
+}
+
+@test "ticket needs a title and a body file" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "  ticket "
+  run rflow ticket --title 'Add login'
+  [ "$status" -eq 1 ]
+  has "  ticket "
 }
 
 @test "the settings template allows research subagents' tools and nothing that writes to GitHub or names the script" {
