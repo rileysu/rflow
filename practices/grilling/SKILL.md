@@ -4,32 +4,39 @@ description: Grill the user relentlessly about a plan, decision, or idea. Use wh
 ---
 
 <!-- Adapted from mattpocock/skills skills/productivity/grilling/SKILL.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow adds only this header and leaves out agents/openai.yaml. -->
+
 # Grilling
 
-Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Interview the user relentlessly until you reach a shared understanding.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+This should be mapped as a design tree where every decision branches into other decisions that hang off it or is a leaf. Once all decisions in the tree are resolved, there is a shared understanding.
 
-Format a round like so:
+## Definitions
 
-```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
-➡️ <your recommended answer>
+## Decision Tree
 
----
+Construct a decision tree through choosing impactful questions which branch the decision tree at the highest levels. There is no need to construct every branch initially so lazily generating after answers is permissible as long as all relevant aspects about impact and question choice are taken into account to effectively grill the user.
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+## Questions
 
-➡️ <your recommended answer>
-```
+Consider not only requirements and spec directly but intent (why before how), development constraints and thought process. Usually considering these aspects yields higher impact questions earlier in the process.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+If the development documentation or other relevant file specifies some of these aspects it is safe to assume answers given this information.
+
+Skip a question when every likely answer leads to the same outcome or a wrong guess is cheap to reverse later, and list it as an assumption in the round so the user can still overturn it.
 
 ## Research
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Facts are your job and decisions are the user's. When a question on the frontier depends on a fact from the codebase, its documentation or the web, call the Skill tool with `rflow:research` to find it rather than asking the user.
 
-## When to Finish
+Research runs in the background so it does not block a round. Treat each pending report as an open decision, so only the questions downstream of it wait, and ask the rest of the frontier now. When a report arrives, settle the decisions it answers, recompute the frontier, and cite the source beside any recommendation that rests on it.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+## Process
+
+Work in rounds asking the frontier of available questions each time. Try not to overload the user with too many questions at once (around 6 depending on length and complexity but less is preferred) and instead ask in the next round. Prioritise open questions on the decision tree that have the most impact to later questions.
+
+Format each round following `${CLAUDE_SKILL_DIR}/template.md`, with your recommended answer under each question. A question revised after the user backtracks keeps its number with a letter, eg 3a.
+
+Sometimes with more information the user may backtrack or change previous answers. This is expected sometimes and you should rethink the state of the decision tree, modify questions as appropriate and continue as if the user had answered that way in the first place.

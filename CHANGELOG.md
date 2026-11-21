@@ -3,6 +3,7 @@
 ## 0.8.0
 
 - `code-review` starts each of its questions as an `rflow:reviewer` agent, which reads the scope with Read, Grep, Glob and Bash only and returns at most 10 ranked findings, or the report shape its brief asks for.
+- `research` starts each of its questions as an `rflow:researcher` agent, which answers from primary sources with Read, Grep, Glob, Bash, WebFetch and WebSearch only and returns cited findings in the report shape its brief asks for. `research` briefs each one from `agent-question.md`, which now holds the research notes template in place of `template.md`.
 - `code-review` replaces its Smells question with Design, which checks the scope against the principles in `code-design` as well as its twelve smells.
 - The OpenCode plugin registers every agent in `agents/` as a subagent under the same `rflow:<name>` id, denying every tool its `tools` list leaves out. On an OpenCode without the V2 agent domain it logs one line and registers the skills as before.
 

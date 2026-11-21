@@ -528,6 +528,23 @@ test("code-review starts each reviewer through OpenCode's subagent tool by a reg
   for (const [, id] of codeReview.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
 });
 
+test("research starts each researcher through OpenCode's subagent tool by a registered agent id", async () => {
+  const { ctx, skills, agents } = fakeContext();
+  await plugin.setup(ctx);
+  const research = skills.find((skill) => skill.id === "rflow:research").content;
+
+  assert.match(research, /through the `subagent` tool with `agent: "rflow:researcher"`/);
+  assert.doesNotMatch(research, /subagent_type/);
+  for (const [, id] of research.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
+});
+
+test("the researcher can read and search the web but cannot edit or delegate", async () => {
+  const researcher = (await registeredAgents()).get("rflow:researcher");
+
+  const allowed = researcher.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
+  assert.deepEqual(allowed.sort(), ["external_directory", "glob", "grep", "read", "shell", "webfetch", "websearch"]);
+});
+
 test("a ctx without agent.transform logs one line and still registers skills and commands", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const { ctx, skills, commands } = fakeContext();

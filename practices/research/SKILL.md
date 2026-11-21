@@ -17,11 +17,11 @@ Researching is better than assuming when either cost of failure, complexity, or 
 
 ## Routing
 
-Use a background agent or agents when possible but if the outcome is blocking foreground work then a foreground agent is permissible. Always use a subagent.
+Start one researcher per question through the Agent tool with `subagent_type: "rflow:researcher"`. Use background agents when possible, and foreground agents when the outcome blocks foreground work. The researcher's definition holds its tools and its use of primary sources, so its brief names the question, its scope and the report's shape.
 
-Always split invocations into separable contexts for each background agent to explore. Use the intuition of whether a single document would contain information to handle both questions to decide how to split effectively.
+Always split invocations into separable contexts for each researcher to explore. Use the intuition of whether a single document would contain information to handle both questions to decide how to split effectively.
 
 ## Process
 
-1. Investigate the question against primary sources, never otherwise. Once all claims needed to derive the question are found and have a primary source then move to the next step.
-2. Pass information back and if applicable store it where requested following `${CLAUDE_SKILL_DIR}/template.md`. Always include citations.
+1. Split the request into its questions, then brief and start a researcher for each, following `${CLAUDE_SKILL_DIR}/agent-question.md` for each brief. This step is done when every researcher's report is in.
+2. Pass information back and if applicable store each report where requested. Always include citations.

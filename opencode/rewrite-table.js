@@ -50,6 +50,10 @@ export const rewriteTable = [
     opencode: 'through the `subagent` tool with `agent: "rflow:reviewer"`',
   },
   {
+    claude: 'through the Agent tool with `subagent_type: "rflow:researcher"`',
+    opencode: 'through the `subagent` tool with `agent: "rflow:researcher"`',
+  },
+  {
     claude: "one background Agent call",
     opencode: "one `subagent` tool call with `background: true`",
   },
