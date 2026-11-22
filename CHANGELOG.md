@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- `write-tickets` publishes Grilling tickets from a `grilling.md` template, whose body holds the question, the context that bounds its answer and the criteria a decision must meet. The decision itself goes in the resolution comment.
+
 ## 0.8.0
 
 - `code-review` starts each of its questions as an `rflow:reviewer` agent, which reads the scope with Read, Grep, Glob and Bash only and returns at most 10 ranked findings, or the report shape its brief asks for.
