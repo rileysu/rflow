@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- `write-tickets` publishes Research, Prototype and Task tickets from `research.md`, `prototype.md` and `task.md` templates, so every ticket type in `tickets.md` has a template.
+
 ## 0.9.0
 
 - `write-tickets` publishes Grilling tickets from a `grilling.md` template, whose body holds the question, the context that bounds its answer and the criteria a decision must meet. The decision itself goes in the resolution comment.

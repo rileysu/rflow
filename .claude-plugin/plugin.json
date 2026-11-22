@@ -1,6 +1,6 @@
 {
   "name": "rflow",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Worktree flows that grill, investigate, audit, implement, review and tweak, each ending in a pull request or local merge, with every skill they call included.",
   "author": {
     "name": "Riley",
