@@ -1,11 +1,11 @@
 ---
-name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+name: develop
+description: Develop. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
 ---
 
 <!-- Adapted from mattpocock/skills skills/engineering/tdd/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow condenses the skill into a spec-driven slice loop, moves definitions to references/definitions.md, and leaves out agents/openai.yaml. -->
 
-# Test-Driven Development
+# Develop
 
 ## Definitions
 

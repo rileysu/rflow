@@ -22,11 +22,11 @@ SOFTWARE.
 
 ---
 
-skills/implement-ticket, skills/implement-spec, skills/audit, skills/tweak-pr,
-skills/wayfinder, skills/setup, skills/to-spec, skills/to-tickets,
-practices/grilling, practices/domain-modeling, practices/diagnosing-bugs,
-practices/codebase-design, practices/code-review, practices/tdd, practices/pr,
-practices/research, practices/prototype and practices/writing-for-agents are
+flows/implement-ticket, flows/implement-spec, flows/audit, flows/tweak-pr,
+flows/wayfinder, flows/setup, flows/to-spec, flows/to-tickets,
+practices/grilling, practices/document-domain, practices/document-decisions,
+practices/diagnose-bugs, practices/design-code, practices/review-code,
+practices/develop, practices/write-pr, practices/research and practices/prototype are
 adapted from https://github.com/mattpocock/skills under the following license.
 
 MIT License

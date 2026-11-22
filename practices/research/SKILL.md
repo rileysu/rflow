@@ -23,5 +23,5 @@ Always split invocations into separable contexts for each researcher to explore.
 
 ## Process
 
-1. Split the request into its questions, then brief and start a researcher for each, following `${CLAUDE_SKILL_DIR}/agent-question.md` for each brief. This step is done when every researcher's report is in.
+1. Split the request into its questions, then brief and start a researcher for each, following `${CLAUDE_SKILL_DIR}/templates/agent-question.md` for each brief. This step is done when every researcher's report is in.
 2. Pass information back and if applicable store each report where requested. Always include citations.

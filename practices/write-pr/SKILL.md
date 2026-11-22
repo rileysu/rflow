@@ -1,11 +1,11 @@
 ---
-name: pr-writing
-description: "PR writing. Use when writing or modifying a PR body."
+name: write-pr
+description: Write PRs. Use when writing or modifying a PR body.
 ---
 
 <!-- Adapted from mattpocock/skills skills/engineering/pr/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies the file, credits the Summary visuals in CREDITS.md and leaves out agents/openai.yaml. -->
 
-# PR Writing
+# Write PR
 
 A PR body lets a reviewer understand and trust a change without reading every line of the diff.
 
@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Template
 
-Follow `${CLAUDE_SKILL_DIR}/template.md`.
+Follow `${CLAUDE_SKILL_DIR}/templates/pr.md`.
 
 ## Level of Detail
 

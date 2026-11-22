@@ -19,7 +19,7 @@ The topic is `$ARGUMENTS`. Ask for one if it is empty. It can be an idea, a file
 
 ## Reports
 
-Anything worth keeping that falls outside the topic can become a Report. Offer one when it comes up, and publish it with `rflow:ticket-writing` once the user agrees.
+Anything worth keeping that falls outside the topic can become a Report. Offer one when it comes up, and publish it with `rflow:write-tickets` once the user agrees.
 
 When the topic is itself a Report, close it once planning ends with a comment that links what was published, or that gives the reason when planning decided against the work.
 
@@ -37,10 +37,10 @@ When the topic is itself a Report, close it once planning ends with a comment th
 
    Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
 
-2. Call the Skill tool for `rflow:grilling` and `rflow:domain-modeling`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Done when the user confirms a shared understanding.
+2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Done when the user confirms a shared understanding.
 
 3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Done when the user approves the shape, tickets and seams.
 
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-5. Call the Skill tool with `rflow:ticket-writing` to publish every approved issue, then list each one's number and title.
+5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.

@@ -8,7 +8,7 @@
   "files": [
     "opencode/",
     "agents/",
-    "skills/",
+    "flows/",
     "practices/",
     "references/",
     "scripts/rflow"

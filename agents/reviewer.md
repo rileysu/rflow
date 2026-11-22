@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Answers one code review question about a scope of changes and returns its findings. Use for each question rflow:code-review asks.
+description: Answers one code review question about a scope of changes and returns its findings. Use for each question rflow:review-code asks.
 tools: Read, Grep, Glob, Bash
 ---
 

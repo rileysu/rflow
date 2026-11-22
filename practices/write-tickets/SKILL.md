@@ -1,9 +1,9 @@
 ---
-name: ticket-writing
-description: Ticket writing. Use when publishing any type of tickets as a GitHub issue.
+name: write-tickets
+description: Write tickets. Use when publishing any type of tickets as a GitHub issue.
 ---
 
-# Ticket Writing
+# Write Tickets
 
 A ticket holds everything its reader needs to act on it, so that they never need the conversation that produced it.
 

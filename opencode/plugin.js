@@ -1,5 +1,5 @@
 // @ts-check
-// rflow's OpenCode V2 plugin. It registers every rflow skill in `skills/` and
+// rflow's OpenCode V2 plugin. It registers every rflow skill in `flows/` and
 // `practices/` under its Claude Code id, `rflow:<name>`, with Claude Code's
 // wording rewritten for OpenCode through the rewrite table (docs/adr/0001), and
 // gives each user-invoked skill a slash command of the same name. It registers
@@ -278,7 +278,7 @@ export default {
       console.warn(`rflow: this OpenCode has no V2 skill domain, so rflow stays inert. ${versionNote}`);
       return;
     }
-    const skills = ["skills", "practices"]
+    const skills = ["flows", "practices"]
       .flatMap((section) => childDirectories(join(packageRoot, section)))
       .map(readSkill);
     await ctx.skill.transform((editor) => {

@@ -3,7 +3,7 @@ name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
-<!-- Adapted from mattpocock/skills skills/productivity/grilling/SKILL.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow adds only this header and leaves out agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/productivity/grilling/SKILL.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow adds this header and the round template in templates/round.md, and leaves out agents/openai.yaml. -->
 
 # Grilling
 
@@ -37,6 +37,6 @@ Research runs in the background so it does not block a round. Treat each pending
 
 Work in rounds asking the frontier of available questions each time. Try not to overload the user with too many questions at once (around 6 depending on length and complexity but less is preferred) and instead ask in the next round. Prioritise open questions on the decision tree that have the most impact to later questions.
 
-Format each round following `${CLAUDE_SKILL_DIR}/template.md`, with your recommended answer under each question. A question revised after the user backtracks keeps its number with a letter, eg 3a.
+Format each round following `${CLAUDE_SKILL_DIR}/templates/round.md`, with your recommended answer under each question. A question revised after the user backtracks keeps its number with a letter, eg 3a.
 
 Sometimes with more information the user may backtrack or change previous answers. This is expected sometimes and you should rethink the state of the decision tree, modify questions as appropriate and continue as if the user had answered that way in the first place.

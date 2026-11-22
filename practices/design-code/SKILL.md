@@ -1,11 +1,11 @@
 ---
-name: code-design
-description: Codebase design. Use when designing or restructuring a module's interface, finding deepening opportunities, deciding where a seam goes, making code more testable, or when another skill needs the deep module vocabulary.
+name: design-code
+description: Design code. Use when designing or restructuring a module's interface, finding deepening opportunities, deciding where a seam goes, making code more testable, or when another skill needs the deep module vocabulary.
 ---
 
 <!-- Adapted from mattpocock/skills skills/engineering/codebase-design/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies SKILL.md, moves its glossary to references/definitions.md, keeps DEEPENING.md and DESIGN-IT-TWICE.md as written, and leaves out agents/openai.yaml. -->
 
-# Codebase Design
+# Design Code
 
 You are designing a maintainable codebase and not a one-shot solution.
 

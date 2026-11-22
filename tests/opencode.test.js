@@ -90,7 +90,7 @@ async function registeredCommands() {
 
 /** Each rflow skill's name mapped to its SKILL.md path, from both sections of the tree. */
 const rflowSkillFiles = new Map(
-  ["skills", "practices"].flatMap((section) =>
+  ["flows", "practices"].flatMap((section) =>
     readdirSync(join(repoRoot, section)).map((name) => [name, join(repoRoot, section, name, "SKILL.md")]),
   ),
 );
@@ -109,7 +109,7 @@ test("the default export is the V2 plugin shape with id rflow", () => {
 test("every rflow skill registers as rflow:<directory name> with its description and real SKILL.md path", async () => {
   const skills = await registeredSkills();
 
-  assert.equal(skills.size, 22);
+  assert.equal(skills.size, 26);
   assert.deepEqual(
     [...skills.keys()].sort(),
     rflowSkillNames.map((name) => `rflow:${name}`).sort(),
@@ -122,7 +122,7 @@ test("every rflow skill registers as rflow:<directory name> with its description
   }
   assert.equal(
     skills.get("rflow:finish").description,
-    "Ship the current rflow worktree as a pull request or local merge, then remove it. Use when an rflow flow's work is committed and ready to ship.",
+    "Ship the current rflow worktree's branch as a pull request, then remove the worktree. Use when an rflow flow's work is done, or the user says finish. Always run in the foreground.",
   );
   assert.equal(
     skills.get("rflow:wayfinder").description,
@@ -130,12 +130,12 @@ test("every rflow skill registers as rflow:<directory name> with its description
   );
 });
 
-test("rflow skills register from both skills/ and practices/, and finish lives only in practices/", async () => {
+test("rflow skills register from both flows/ and practices/, and finish lives only in practices/", async () => {
   const skills = await registeredSkills();
 
-  assert.equal(skills.get("rflow:grill").path, join(repoRoot, "skills", "grill", "SKILL.md"));
+  assert.equal(skills.get("rflow:grill").path, join(repoRoot, "flows", "grill", "SKILL.md"));
   assert.equal(skills.get("rflow:finish").path, join(repoRoot, "practices", "finish", "SKILL.md"));
-  assert.ok(!existsSync(join(repoRoot, "skills", "finish")));
+  assert.ok(!existsSync(join(repoRoot, "flows", "finish")));
 });
 
 test("user-invoked rflow skills carry autoinvoke false and rflow:finish does not", async () => {
@@ -152,12 +152,12 @@ test("user-invoked rflow skills carry autoinvoke false and rflow:finish does not
 
 test("every skill named in a Skill tool call is a registered id", async () => {
   const skills = await registeredSkills();
-  const skillToolCall = /Skill tool (?:with|twice, for) (["`])([^"`]+)\1(?: and (["`])([^"`]+)\3)?/g;
+  const skillToolCall = /Skill tool (?:with|twice, for|three times, for) ((?:["`][^"`]+["`](?:, | and )?)+)/g;
   let calls = 0;
 
   for (const skill of skills.values()) {
     for (const call of skill.content.matchAll(skillToolCall)) {
-      for (const id of [call[2], call[4]].filter(Boolean)) {
+      for (const [, id] of call[1].matchAll(/["`]([^"`]+)["`]/g)) {
         assert.ok(skills.has(id), `${skill.id} calls the Skill tool with unregistered ${id}`);
         calls += 1;
       }
@@ -165,11 +165,11 @@ test("every skill named in a Skill tool call is a registered id", async () => {
   }
   assert.ok(calls >= 20, `found ${calls} Skill tool calls`);
   assert.match(skills.get("rflow:wayfinder").content, /Skill tool with "rflow:prototype"/);
-  assert.match(skills.get("rflow:wayfinder").content, /Skill tool twice, for "rflow:grilling" and "rflow:domain-modeling"/);
-  assert.match(skills.get("rflow:grill").content, /Skill tool twice, for `rflow:grilling` and `rflow:domain-modeling`/);
-  assert.match(skills.get("rflow:investigate").content, /Skill tool twice, for `rflow:diagnosing-bugs` and `rflow:domain-modeling`/);
-  assert.match(skills.get("rflow:implement-ticket").content, /Skill tool with `rflow:tdd`/);
-  assert.match(skills.get("rflow:finish").content, /Skill tool, calling `rflow:pr`/);
+  assert.match(skills.get("rflow:wayfinder").content, /Skill tool three times, for "rflow:grilling", "rflow:document-domain" and "rflow:document-decisions"/);
+  assert.match(skills.get("rflow:grill").content, /Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`/);
+  assert.match(skills.get("rflow:investigate").content, /Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`/);
+  assert.match(skills.get("rflow:implement-ticket").content, /Skill tool with `rflow:develop`/);
+  assert.match(skills.get("rflow:finish").content, /Skill tool with `rflow:write-pr`/);
   assert.match(skills.get("rflow:wayfinder").content, /Skill tool with `rflow:research`/);
 });
 
@@ -184,12 +184,12 @@ test("no registered skill or shared reference holds a mattpocock-skills id", asy
   for (const name of readdirSync(join(repoRoot, "references"))) {
     assert.doesNotMatch(readFileSync(join(repoRoot, "references", name), "utf8"), pocockId, name);
   }
-  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:diagnosing-bugs`/);
-  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:codebase-design`/);
-  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:domain-modeling`/);
+  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:diagnose-bugs`/);
+  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:design-code`/);
+  assert.match(skills.get("rflow:audit").content, /The lens is `rflow:document-domain`/);
   assert.match(
     readFileSync(join(repoRoot, "references", "review-loop.md"), "utf8"),
-    /Skill tool with `rflow:code-review`/,
+    /Skill tool with `rflow:review-code`/,
   );
 });
 
@@ -227,7 +227,7 @@ test("no registered content contains ${CLAUDE_, and every substituted path exist
   }
   assert.ok(scriptCalls >= 30, `found ${scriptCalls} script calls`);
   assert.ok(
-    skills.get("rflow:setup").content.includes(join(repoRoot, "skills", "setup", "settings.json")),
+    skills.get("rflow:setup").content.includes(join(repoRoot, "flows", "setup", "settings.json")),
   );
 });
 
@@ -296,7 +296,7 @@ test("flows that close a worktree move the session back to the main checkout fir
   }
   assert.match(
     skills.get("rflow:finish").content,
-    /`session_move` through `execute` with `directory` set to the main checkout when this session moved into the worktree earlier, so that `git merge` runs from the main checkout\./,
+    /`session_move` through `execute` with `directory` set to the main checkout, then run `"[^"]+\/scripts\/rflow" close '<branch>'` from `main_checkout`\./,
   );
 });
 
@@ -323,14 +323,14 @@ test("to-spec and to-tickets register as user-invoked rflow skills with slash co
 
   for (const name of ["to-spec", "to-tickets"]) {
     const skill = skills.get(`rflow:${name}`);
-    assert.equal(skill.path, join(repoRoot, "skills", name, "SKILL.md"));
+    assert.equal(skill.path, join(repoRoot, "flows", name, "SKILL.md"));
     assert.equal(skill.autoinvoke, false, name);
     assert.ok(commands.has(`rflow:${name}`), name);
   }
 });
 
 /**
- * One practice copied from Pocock's package, as the ticket lists them.
+ * One practice copied from Pocock's package, marked by the adapted header its SKILL.md opens with.
  * @typedef {object} PracticeCopy
  * @property {string} name
  * @property {string[]} files every file the copy ships, relative to its directory
@@ -338,16 +338,16 @@ test("to-spec and to-tickets register as user-invoked rflow skills with slash co
 
 /** @type {readonly PracticeCopy[]} */
 const practiceCopies = [
-  { name: "grilling", files: ["SKILL.md"] },
-  { name: "domain-modeling", files: ["ADR-FORMAT.md", "GLOSSARY-FORMAT.md", "SKILL.md"] },
-  { name: "diagnosing-bugs", files: ["SKILL.md", "scripts/hitl-loop.template.sh"] },
-  { name: "codebase-design", files: ["DEEPENING.md", "DESIGN-IT-TWICE.md", "SKILL.md"] },
-  { name: "code-review", files: ["SKILL.md"] },
-  { name: "tdd", files: ["SKILL.md", "mocking.md", "tests.md"] },
-  { name: "pr", files: ["CREDITS.md", "SKILL.md"] },
-  { name: "research", files: ["SKILL.md"] },
+  { name: "grilling", files: ["SKILL.md", "templates/round.md"] },
+  { name: "document-domain", files: ["SKILL.md", "templates/glossary.md"] },
+  { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
+  { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
+  { name: "design-code", files: ["SKILL.md"] },
+  { name: "review-code", files: ["SKILL.md", "templates/agent-question.md"] },
+  { name: "develop", files: ["SKILL.md", "mocking.md", "tests.md"] },
+  { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
+  { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
   { name: "prototype", files: ["LOGIC.md", "SKILL.md", "UI.md"] },
-  { name: "writing-for-agents", files: ["SKILL-MECHANICS.md", "SKILL.md"] },
 ];
 
 // The plugin rewrites only SKILL.md, so a supporting file reaches OpenCode as written.
@@ -355,14 +355,18 @@ const leftoverText = /\$\{CLAUDE_|\$ARGUMENTS|EnterWorktree|ExitWorktree|isolati
 
 test("setup's templates are free of Claude-only text and Pocock ids", () => {
   for (const name of ["issue-tracker-github.md", "domain.md"]) {
-    assert.doesNotMatch(readFileSync(join(repoRoot, "skills", "setup", name), "utf8"), leftoverText, name);
+    assert.doesNotMatch(readFileSync(join(repoRoot, "flows", "setup", name), "utf8"), leftoverText, name);
   }
 });
 
 test("the 10 copied practices register as autoinvoked rflow skills from practices/, with no slash command", async () => {
   const skills = await registeredSkills();
   const { commands } = await registeredCommands();
+  const adapted = readdirSync(join(repoRoot, "practices")).filter((name) =>
+    /^<!-- Adapted from mattpocock\/skills /m.test(readFileSync(join(repoRoot, "practices", name, "SKILL.md"), "utf8")),
+  );
 
+  assert.deepEqual(practiceCopies.map(({ name }) => name).sort(), adapted.sort());
   for (const { name } of practiceCopies) {
     const skill = skills.get(`rflow:${name}`);
     assert.ok(skill, name);
@@ -372,10 +376,16 @@ test("the 10 copied practices register as autoinvoked rflow skills from practice
   }
 });
 
-test("every file of the copied practices is free of Claude-only text and Pocock ids, supporting files included", () => {
+test("every file of the copied practices is free of Claude-only text and Pocock ids, supporting files included", async () => {
+  const skills = await registeredSkills();
+
   for (const { name, files } of practiceCopies) {
     for (const file of files) {
-      assert.doesNotMatch(readFileSync(join(repoRoot, "practices", name, file), "utf8"), leftoverText, `${name}/${file}`);
+      // OpenCode reads SKILL.md as the plugin rewrote it and every other file as written.
+      const text = file === "SKILL.md"
+        ? skills.get(`rflow:${name}`).content
+        : readFileSync(join(repoRoot, "practices", name, file), "utf8");
+      assert.doesNotMatch(text, leftoverText, `${name}/${file}`);
     }
   }
 });
@@ -470,15 +480,15 @@ test("no Claude Code manifest or repo setting names the mattpocock marketplace",
   }
 });
 
-test("the packed plugin holds skills/, practices/, references/ and an executable scripts/rflow", () => {
+test("the packed plugin holds flows/, practices/, references/ and an executable scripts/rflow", () => {
   const modes = new Map(packedFiles().map((file) => [file.path, file.mode]));
 
-  assert.ok(modes.has("skills/grill/SKILL.md"));
-  assert.ok(modes.has("skills/setup/settings.json"));
-  assert.ok(modes.has("skills/setup/issue-tracker-github.md"));
-  assert.ok(modes.has("skills/setup/domain.md"));
+  assert.ok(modes.has("flows/grill/SKILL.md"));
+  assert.ok(modes.has("flows/setup/settings.json"));
+  assert.ok(modes.has("flows/setup/issue-tracker-github.md"));
+  assert.ok(modes.has("flows/setup/domain.md"));
   assert.ok(modes.has("practices/finish/SKILL.md"));
-  assert.ok(modes.has("references/handoff.md"));
+  for (const name of readdirSync(join(repoRoot, "references"))) assert.ok(modes.has(`references/${name}`), name);
   assert.ok(modes.has("opencode/plugin.js"));
   assert.equal(modes.get("scripts/rflow") & 0o111, 0o111, "scripts/rflow is executable");
 });
@@ -518,10 +528,10 @@ test("an agent's tools list becomes deny-all plus an allow per listed tool, so t
   for (const rule of reviewer.permissions) assert.equal(rule.resource, "*");
 });
 
-test("code-review starts each reviewer through OpenCode's subagent tool by a registered agent id", async () => {
+test("review-code starts each reviewer through OpenCode's subagent tool by a registered agent id", async () => {
   const { ctx, skills, agents } = fakeContext();
   await plugin.setup(ctx);
-  const codeReview = skills.find((skill) => skill.id === "rflow:code-review").content;
+  const codeReview = skills.find((skill) => skill.id === "rflow:review-code").content;
 
   assert.match(codeReview, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
   assert.doesNotMatch(codeReview, /subagent_type/);

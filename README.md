@@ -44,7 +44,7 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 
 Run every flow from the main checkout, on the default branch, except `/rflow:to-spec` and `/rflow:to-tickets`, which run in the conversation and worktree of the flow that hands off to them. Branches are named from the first five words of the topic or title, and start from the default branch after a fast-forward from its remote. `/rflow:tweak-pr` instead checks out the open pull request's own branch, tracking its remote.
 
-The two implement flows and `/rflow:tweak-pr` run `rflow:code-review` in a loop before they ship. A finding that cites a documented standard or a spec line blocks, and the loop asks you after three rounds that still block. Docs and setup branches ship without a code review.
+The two implement flows and `/rflow:tweak-pr` run `rflow:review-code` in a loop before they ship. A finding that cites a documented standard or a spec line blocks, and the loop asks you after three rounds that still block. Docs and setup branches ship without a code review.
 
 Claude Code asks for approval each time a flow enters its worktree, because the worktree sits outside `.claude/worktrees/`. No permission rule skips that prompt, and declining it stops the flow.
 
@@ -52,7 +52,7 @@ Claude Code asks for approval each time a flow enters its worktree, because the 
 
 ## Settings written by setup
 
-`/rflow:setup` merges [skills/setup/settings.json](skills/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [skills/setup/opencode.json](skills/setup/opencode.json) into `opencode.json` by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too.
+`/rflow:setup` merges [flows/setup/settings.json](flows/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [flows/setup/opencode.json](flows/setup/opencode.json) into `opencode.json` by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too.
 
 ## Development
 
@@ -68,4 +68,4 @@ CI runs the first four. Conventions for skills and the script are in [.claude/CL
 
 ## License
 
-MIT. The flows `implement-ticket`, `implement-spec`, `audit`, `tweak-pr`, `wayfinder`, `setup`, `to-spec` and `to-tickets`, and the practices `grilling`, `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `code-review`, `tdd`, `pr`, `research`, `prototype` and `writing-for-agents`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
+MIT. The flows `implement-ticket`, `implement-spec`, `audit`, `tweak-pr`, `wayfinder`, `setup`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).

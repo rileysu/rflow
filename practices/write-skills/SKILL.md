@@ -1,9 +1,9 @@
 ---
-name: skill-writing
-description: Skill writing. Use when writing, maintaining or improving any skills, for any agents.
+name: write-skills
+description: Write skills. Use when writing, maintaining or improving any skills, for any agents.
 ---
 
-# Skill Writing
+# Write Skills
 
 Writing skills is a difficult process since it is not deterministic and feedback is not always directly available for changes.
 
@@ -17,6 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 - Keep the "Bitter Lesson" in mind always in that describing a detailed process will eventually underperform a skill that outlines goals and uses context to derive a better outcome.
 - Keep a consistent style to other skills if they are available.
 - Provide concise context around the "why" to a skill so the agent can better accommodate ambiguity.
+- Leave edge cases to the agent, including anything a script or tool the skill calls already handles or reports, since each one handled lengthens the skill and fixes an answer the agent or tool should give. General skill-wide handling is always better than a specific process for one case.
 
 ## Writing the Process
 

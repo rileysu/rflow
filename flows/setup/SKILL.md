@@ -51,7 +51,7 @@ Setup runs every step below in one go, with no question for the user. It always 
    Single-context: root `GLOSSARY.md` + `docs/adr/`; research notes under `docs/research/`, documents that fit nowhere else under `docs/misc/`. See `docs/agents/domain.md`.
    ```
 
-5. Create the shared docs directories: `docs/research/` for research notes, one file per topic; `docs/adr/` for the ADRs the `rflow:domain-modeling` skill writes, one per file, named `NNNN-slug.md`; and `docs/misc/` for documents that fit nowhere else in `docs/`.
+5. Create the shared docs directories: `docs/research/` for research notes, one file per topic; `docs/adr/` for the ADRs the `rflow:document-decisions` skill writes, one per file, named `NNNN-slug.md`; and `docs/misc/` for documents that fit nowhere else in `docs/`.
 
    ```sh
    "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" docs

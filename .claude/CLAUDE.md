@@ -9,7 +9,7 @@ A plugin of worktree flows for Claude Code and OpenCode, holding every skill tho
 
 ## Skills
 
-- Before writing or editing a skill or a reference, call the Skill tool with `rflow:writing-for-agents` and follow it. Prose here states each step positively, ends it on a checkable completion criterion, keeps each meaning in one place, and reads as full sentences rather than colon-led labels.
+- Before writing or editing a skill or a reference, call the Skill tool with `rflow:write-skills` and follow it. Prose here states each step positively, ends it on a checkable completion criterion, keeps each meaning in one place, and reads as full sentences rather than colon-led labels.
 - Flows are user-invoked (`disable-model-invocation: true`), so they reach each other only through the user. Practices are model-invoked, and flows call them with the Skill tool. A step that needs any user-invoked skill tells the user what to type.
 - A rule the script enforces (branch names, worktree location, the base branch, trailer parsing, waiting for checks) lives only in `scripts/rflow`. Skills call the script and relay its errors.
 - Claude Code and the OpenCode plugin substitute `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` only in SKILL.md text, so every script call sits in a SKILL.md and `references/` holds prose only.
