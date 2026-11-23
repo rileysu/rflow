@@ -109,7 +109,7 @@ test("the default export is the V2 plugin shape with id rflow", () => {
 test("every rflow skill registers as rflow:<directory name> with its description and real SKILL.md path", async () => {
   const skills = await registeredSkills();
 
-  assert.equal(skills.size, 26);
+  assert.equal(skills.size, 25);
   assert.deepEqual(
     [...skills.keys()].sort(),
     rflowSkillNames.map((name) => `rflow:${name}`).sort(),
@@ -168,7 +168,7 @@ test("every skill named in a Skill tool call is a registered id", async () => {
   assert.match(skills.get("rflow:wayfinder").content, /Skill tool three times, for "rflow:grilling", "rflow:document-domain" and "rflow:document-decisions"/);
   assert.match(skills.get("rflow:grill").content, /Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`/);
   assert.match(skills.get("rflow:investigate").content, /Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`/);
-  assert.match(skills.get("rflow:implement-ticket").content, /Skill tool with `rflow:develop`/);
+  assert.match(skills.get("rflow:implement").content, /Skill tool with `rflow:develop`/);
   assert.match(skills.get("rflow:finish").content, /Skill tool with `rflow:write-pr`/);
   assert.match(skills.get("rflow:wayfinder").content, /Skill tool with `rflow:research`/);
 });
@@ -187,10 +187,7 @@ test("no registered skill or shared reference holds a mattpocock-skills id", asy
   assert.match(skills.get("rflow:audit").content, /The lens is `rflow:diagnose-bugs`/);
   assert.match(skills.get("rflow:audit").content, /The lens is `rflow:design-code`/);
   assert.match(skills.get("rflow:audit").content, /The lens is `rflow:document-domain`/);
-  assert.match(
-    readFileSync(join(repoRoot, "references", "review-loop.md"), "utf8"),
-    /Skill tool with `rflow:review-code`/,
-  );
+  assert.match(skills.get("rflow:implement").content, /Skill tool with `rflow:review-code`/);
 });
 
 test("a ctx without skill.transform makes setup log one line and return", async (t) => {
@@ -238,14 +235,14 @@ test("the integrator removes each developer's worktree with rflow close", async 
   assert.doesNotMatch(integrator.system, /\$\{CLAUDE_/);
 });
 
-test("develop opens each parallel developer's worktree with rflow open, and implement-spec starts its developers through develop", async () => {
+test("develop opens each parallel developer's worktree with rflow open, and implement builds through develop", async () => {
   const skills = await registeredSkills();
 
   for (const skill of skills.values()) {
     assert.doesNotMatch(skill.content, /isolation: "worktree"/, skill.id);
   }
   assert.match(skills.get("rflow:develop").content, /scripts\/rflow" open --base '<current branch>'/);
-  assert.match(skills.get("rflow:implement-spec").content, /Skill tool with `rflow:develop` to start its developer beside the others/);
+  assert.match(skills.get("rflow:implement").content, /Skill tool with `rflow:develop` to build the work items/);
 });
 
 test("audit and wayfinder start their subagents through OpenCode's subagent tool", async () => {
@@ -271,7 +268,7 @@ test("no registered skill names EnterWorktree or ExitWorktree", async () => {
 
 test("flows that open a worktree move the session into the printed path through execute", async () => {
   const skills = await registeredSkills();
-  const opening = ["grill", "investigate", "setup", "audit", "implement-spec", "implement-ticket", "tweak-pr", "review-pr", "wayfinder"];
+  const opening = ["grill", "investigate", "setup", "audit", "implement", "tweak-pr", "review-pr", "wayfinder"];
 
   for (const name of opening) {
     assert.match(

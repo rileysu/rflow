@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- `/rflow:implement <ref>` replaces `/rflow:implement-ticket` and `/rflow:implement-spec`. It builds any issue that ships its own pull request, being an Implementation ticket with no parent or every open ticket of a spec, through `develop` on one branch named by the issue's kind. For any other issue, such as a ticket in a spec, it stops and names the issue that ships it. It reviews with `review-code` in its own step, which replaces `references/review-loop.md`, and each round's fixes go to one subagent in the worktree, for a ticket as for a spec. `tweak-pr` still names the removed reference. The exploration subagent step and the `rflow sync` call, which named no `rflow` command, are gone, and the flow reads issues with `gh` only.
+
 ## 0.11.0
 
 - `develop` starts one `rflow:developer` agent per ticket whenever the calling flow asks for one, briefed from `agent-ticket.md`. A developer that runs alone builds in the current worktree. Developers that run beside each other each get a worktree from `rflow open --base <current branch>`, and once each reports, `develop` merges its branch back with `--no-ff`, runs the full suite and removes the branch with `rflow close`. A subagent takes a merge only when it conflicts. The developer holds the test rules and the slice loop, runs each slice's checks from `docs/development.md` in place of typechecking, and returns each acceptance criterion with its test.

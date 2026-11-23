@@ -69,7 +69,7 @@ const OPENCODE_NOTES = `
 
 - **EnterWorktree** with the path \`scripts/rflow\` printed: there is no separate worktree-entry tool. Treat the printed directory as the working directory for every later step — pass it to the shell tool's \`workdir\` parameter on each call.
 - **ExitWorktree** with action \`keep\`: nothing to call. Simply finish; \`rflow close\` run from the main checkout removes the worktree.
-- **Agent tool** (parallel implementers in \`implement-spec\`, lens sub-agents in \`audit\`, review sub-agents): use the \`subagent\` tool instead, with \`agent: "general"\`.
+- **Agent tool** (parallel developers in \`develop\`, lens sub-agents in \`audit\`, review sub-agents): use the \`subagent\` tool instead, with \`agent: "general"\`.
 - **Harness-qualified skill names**: \`rflow:finish\` → invoke the skill \`finish\`; \`mattpocock-skills:<name>\` → invoke the skill \`<name>\` (Pocock's skills are installed). Slash commands written \`/rflow:<flow>\` exist here as \`/rflow-<flow>\`.
 `;
 

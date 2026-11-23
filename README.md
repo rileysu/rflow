@@ -35,8 +35,7 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 | `/rflow:audit [scope]` | `docs/audit-<scope>`, or `docs/audit-<YYYY-MM-DD>` with no scope | Sweeps a path, area, git ref or the hot spots for bugs, deepening opportunities and doc drift, and logs the findings you pick | Same as grill |
 | `/rflow:to-spec` | The current one | Publishes the conversation as a spec labelled `ready-for-agent` | Confirmation of the test seams |
 | `/rflow:to-tickets [ref]` | The current one | Breaks the conversation, or the spec you name, into tickets labelled `ready-for-agent`, and publishes them to the tracker | Approval of the breakdown |
-| `/rflow:implement-ticket <ref>` | `feat/` or `fix/<title>` | Implements one ticket in session, reviewed until nothing blocks | Nothing |
-| `/rflow:implement-spec <ref>` | `feat/<title>` | Implements a spec's tickets in parallel subagents, reviewed until nothing blocks | Nothing |
+| `/rflow:implement <ref>` | `<kind>/<title>` | Implements an Implementation ticket with no parent, or every ticket of a spec in parallel subagents, reviewed until nothing blocks | Nothing |
 | `/rflow:review-pr <pr>` | Detached at the PR head | Two-axis code review, optionally posted | Confirmation to post |
 | `/rflow:tweak-pr <pr> <guidance>` | The PR's own branch | Splits the guidance into cited code changes and requirement changes, edits the spec and its tickets for a requirement change, updates glossary terms and ADRs before the code, builds them, reviewed until nothing blocks | Confirmation when a change edits the spec, a glossary term or an ADR, or needs a new test seam |
 | `/rflow:wayfinder <idea \| map> [ticket]` | `docs/<idea>` or `docs/<ticket>`, plus a pushed, never merged `prototype/<ticket>` for a prototype ticket | Charts an effort too big for one session as a map of decision tickets on GitHub, or works the map's first frontier ticket or the one you name. Research and task tickets open no worktree, and research subagents post their notes as the ticket's resolution comment | `/rflow:wayfinder <map>` for each next ticket, then `/rflow:grill <map>` when a spec destination is reached |
@@ -44,7 +43,7 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 
 Run every flow from the main checkout, on the default branch, except `/rflow:to-spec` and `/rflow:to-tickets`, which run in the conversation and worktree of the flow that hands off to them. Branches are named from the first five words of the topic or title, and start from the default branch after a fast-forward from its remote. `/rflow:tweak-pr` instead checks out the open pull request's own branch, tracking its remote.
 
-The two implement flows and `/rflow:tweak-pr` run `rflow:review-code` in a loop before they ship. A finding that cites a documented standard or a spec line blocks, and the loop asks you after three rounds that still block. Docs and setup branches ship without a code review.
+`/rflow:implement` runs `rflow:review-code` in a loop before it ships. A finding that cites a documented standard or a spec line blocks, and the loop asks you after three rounds that still block. Docs and setup branches ship without a code review.
 
 Claude Code asks for approval each time a flow enters its worktree, because the worktree sits outside `.claude/worktrees/`. No permission rule skips that prompt, and declining it stops the flow.
 
@@ -68,4 +67,4 @@ CI runs the first four. Conventions for skills and the script are in [.claude/CL
 
 ## License
 
-MIT. The flows `implement-ticket`, `implement-spec`, `audit`, `tweak-pr`, `wayfinder`, `setup`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
+MIT. The flows `implement`, `audit`, `tweak-pr`, `wayfinder`, `setup`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
