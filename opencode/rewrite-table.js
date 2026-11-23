@@ -22,13 +22,6 @@
 export const rewriteTable = [
   { claude: "${CLAUDE_PLUGIN_ROOT}", opencode: ({ pluginRoot }) => pluginRoot },
   { claude: "${CLAUDE_SKILL_DIR}", opencode: ({ skillDir }) => skillDir },
-  // OpenCode's subagents start in the parent's directory, so the parent creates
-  // each worktree where Claude Code would and the subagent moves into it.
-  {
-    claude: 'Start each one through the Agent tool with `isolation: "worktree"`.',
-    opencode:
-      "Start each one by running `git worktree add -b 'worktree-agent-<ticket number>' -- '<main_checkout>/.claude/worktrees/agent-<ticket number>' '<branch>'` with `main_checkout` and `branch` from step 3's status, then calling the `subagent` tool with `background: true` and a prompt that first tells it to call `session_move` through `execute` with `directory` set to that worktree.",
-  },
   // OpenCode's `session_move` runs only inside `execute`.
   {
     claude: "EnterWorktree with `path` set to the printed path",
@@ -52,6 +45,14 @@ export const rewriteTable = [
   {
     claude: 'through the Agent tool with `subagent_type: "rflow:researcher"`',
     opencode: 'through the `subagent` tool with `agent: "rflow:researcher"`',
+  },
+  {
+    claude: 'through the Agent tool with `subagent_type: "rflow:developer"`',
+    opencode: 'through the `subagent` tool with `agent: "rflow:developer"`',
+  },
+  {
+    claude: 'through the Agent tool with `subagent_type: "rflow:integrator"`',
+    opencode: 'through the `subagent` tool with `agent: "rflow:integrator"`',
   },
   {
     claude: "one background Agent call",

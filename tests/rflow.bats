@@ -169,7 +169,7 @@ shippable() {
     # shellcheck disable=SC2086
     run rflow $args
     [ "$status" -eq 1 ]
-    has "open <type> <title...>"
+    has "open [--base <branch>] <type> <title...>"
     has "hotspots [commits] [count]"
   done
 }
@@ -177,7 +177,7 @@ shippable() {
 @test "help prints one line per command and succeeds" {
   run rflow help
   [ "$status" -eq 0 ]
-  for line in "open <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
+  for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
     "close <branch>" "frontier <issue>" "resolve [--not-planned] <issue> <file>" "labels <label...>" \
     "hotspots [commits] [count]" "help"; do
     has "  $line  "
@@ -234,6 +234,27 @@ shippable() {
   remote_commit r.txt
   wt=$(open_wt feat x)
   [ "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$WS/other" rev-parse HEAD)" ]
+}
+
+@test "open --base starts a new branch from that local branch" {
+  spec=$(open_wt feat spec)
+  commit "$spec" s.txt
+  wt=$(open_wt --base feat/spec feat 12 add login)
+  [ "$wt" = "$WS/.worktrees/proj-feat-12-add-login" ]
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$spec" rev-parse HEAD)" ]
+}
+
+@test "open --base refuses a base branch that does not exist locally, before pulling" {
+  run rflow open --base feat/missing feat x
+  [ "$status" -eq 1 ]
+  has "base branch feat/missing does not exist locally"
+  no_branch feat/x
+}
+
+@test "open --base needs a type and a title" {
+  run rflow open --base feat/spec feat
+  [ "$status" -eq 1 ]
+  has "usage"
 }
 
 @test "open refuses a main checkout off the default branch or detached" {
@@ -683,6 +704,36 @@ checks=none" ]
   [ "$status" -eq 0 ]
   [ ! -e "$wt" ]
   no_branch feat/x
+}
+
+@test "close removes a branch merged into the branch of the worktree it runs in, as after a spec merges a developer's branch" {
+  spec=$(open_wt feat spec)
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git -C "$spec" merge -q --no-ff feat/x -m merge
+  run rflow close feat/x
+  [ "$status" -eq 1 ] # from the main checkout, main lacks the commit
+  has "nor main"
+  [ -d "$wt" ]
+  cd "$spec"
+  run rflow close feat/x
+  [ "$status" -eq 0 ]
+  [ ! -e "$wt" ]
+  no_branch feat/x
+  [ -f "$spec/w.txt" ]
+}
+
+@test "close keeps a branch that another local branch holds when close runs elsewhere" {
+  spec=$(open_wt feat spec)
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git -C "$spec" merge -q --no-ff feat/x -m merge
+  other=$(open_wt feat other)
+  cd "$other"
+  run rflow close feat/x
+  [ "$status" -eq 1 ]
+  has "nor feat/other"
+  branch_exists feat/x
 }
 
 @test "close refuses a worktree with uncommitted files" {

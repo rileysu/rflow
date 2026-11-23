@@ -42,7 +42,7 @@ disable-model-invocation: true
    Done when each edited issue shows the lines step 6 showed and that one comment, the glossary and ADR edits are committed, and no spec source contradicts another.
 
 8. Build every change in the table.
-   - For each change that alters behaviour, call the Skill tool with `rflow:develop` at the seam from the table, telling it the seam is pre-agreed. Run typechecking and the affected test file after each red-green cycle.
+   - For each change that alters behaviour, call the Skill tool with `rflow:develop` to build it in this worktree at the seam from the table, telling it the seam is pre-agreed and the commit message rule below.
    - Make each change that alters no behaviour, such as prose, a rename or formatting, as a direct edit.
    - Commit each change once the full test suite passes, with a message that describes the change as if it had always been part of the pull request. Code comments read the same way.
 

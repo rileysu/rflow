@@ -231,23 +231,21 @@ test("no registered content contains ${CLAUDE_, and every substituted path exist
   );
 });
 
-test("implement-spec starts each implementer as a background subagent in a worktree under .claude/worktrees", async () => {
+test("the integrator removes each developer's worktree with rflow close", async () => {
+  const integrator = (await registeredAgents()).get("rflow:integrator");
+
+  assert.match(integrator.system, /scripts\/rflow" close '<developer branch>'/);
+  assert.doesNotMatch(integrator.system, /\$\{CLAUDE_/);
+});
+
+test("develop opens each parallel developer's worktree with rflow open, and implement-spec starts its developers through develop", async () => {
   const skills = await registeredSkills();
-  const implementSpec = skills.get("rflow:implement-spec").content;
 
   for (const skill of skills.values()) {
     assert.doesNotMatch(skill.content, /isolation: "worktree"/, skill.id);
   }
-  assert.match(
-    implementSpec,
-    /`git worktree add -b 'worktree-agent-<ticket number>' -- '<main_checkout>\/\.claude\/worktrees\/agent-<ticket number>' '<branch>'`/,
-  );
-  assert.match(implementSpec, /`subagent` tool with `background: true`/);
-  assert.match(implementSpec, /`session_move` through `execute` with `directory` set to that worktree/);
-  assert.match(
-    implementSpec,
-    /Once all tickets are merged, clean up all \*\*implementer subagent\*\* worktrees and branches\./,
-  );
+  assert.match(skills.get("rflow:develop").content, /scripts\/rflow" open --base '<current branch>'/);
+  assert.match(skills.get("rflow:implement-spec").content, /Skill tool with `rflow:develop` to start its developer beside the others/);
 });
 
 test("audit and wayfinder start their subagents through OpenCode's subagent tool", async () => {
@@ -342,9 +340,9 @@ const practiceCopies = [
   { name: "document-domain", files: ["SKILL.md", "templates/glossary.md"] },
   { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
   { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
-  { name: "design-code", files: ["SKILL.md"] },
+  { name: "design-code", files: ["SKILL.md", "mocking.md", "tests.md"] },
   { name: "review-code", files: ["SKILL.md", "templates/agent-question.md"] },
-  { name: "develop", files: ["SKILL.md", "mocking.md", "tests.md"] },
+  { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
   { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
   { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
   { name: "prototype", files: ["LOGIC.md", "SKILL.md", "UI.md"] },
@@ -546,6 +544,33 @@ test("research starts each researcher through OpenCode's subagent tool by a regi
   assert.match(research, /through the `subagent` tool with `agent: "rflow:researcher"`/);
   assert.doesNotMatch(research, /subagent_type/);
   for (const [, id] of research.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
+});
+
+test("develop starts each developer and integrator through OpenCode's subagent tool by a registered agent id", async () => {
+  const { ctx, skills, agents } = fakeContext();
+  await plugin.setup(ctx);
+  const develop = skills.find((skill) => skill.id === "rflow:develop").content;
+
+  assert.match(develop, /through the `subagent` tool with `agent: "rflow:developer"`/);
+  assert.match(develop, /through the `subagent` tool with `agent: "rflow:integrator"`/);
+  assert.doesNotMatch(develop, /subagent_type/);
+  for (const [, id] of develop.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
+});
+
+test("the developer can edit and call skills but cannot delegate or reach the web", async () => {
+  const developer = (await registeredAgents()).get("rflow:developer");
+  const allowed = developer.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
+
+  assert.deepEqual(developer.permissions[0], { action: "*", resource: "*", effect: "deny" });
+  assert.deepEqual(allowed.sort(), ["edit", "external_directory", "glob", "grep", "read", "shell", "skill"]);
+});
+
+test("the integrator can edit and run commands but cannot call skills, delegate or reach the web", async () => {
+  const integrator = (await registeredAgents()).get("rflow:integrator");
+  const allowed = integrator.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
+
+  assert.deepEqual(integrator.permissions[0], { action: "*", resource: "*", effect: "deny" });
+  assert.deepEqual(allowed.sort(), ["edit", "external_directory", "glob", "grep", "read", "shell"]);
 });
 
 test("the researcher can read and search the web but cannot edit or delegate", async () => {

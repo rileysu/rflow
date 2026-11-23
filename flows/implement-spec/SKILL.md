@@ -5,7 +5,7 @@ argument-hint: <spec issue number, URL or file>
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/implement-spec/SKILL.md at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow adds the worktree, the merge trailers and a bounded review loop in place of the single closing review, and rflow:finish takes over the draft pull request and resolving the tickets. -->
+<!-- Adapted from mattpocock/skills skills/engineering/implement-spec/SKILL.md at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow adds the worktree, starts each developer through rflow:develop, which opens its worktree with rflow open and merges it back, in place of implementer subagents in isolation: worktree and a merger subagent, adds the merge trailers and a bounded review loop in place of the single closing review, and rflow:finish takes over the draft pull request and resolving the tickets. -->
 
 # Implement spec
 
@@ -17,7 +17,7 @@ The tickets form a **task graph** with blocking relationships between them. This
 
 Keep each message to and from subagents under 10 lines. Communicate through **context pointers** to the spec, tickets, research notes and previous commits, and leave out what those pointers already hold.
 
-Run one **implementer subagent** per frontier ticket, in the background.
+Run one **developer** per frontier ticket, in the background.
 
 ## Steps
 
@@ -33,19 +33,12 @@ Run one **implementer subagent** per frontier ticket, in the background.
 
    Call EnterWorktree with `path` set to the printed path, and report the path. Its branch is the integration branch. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
 
-4. When several tickets need the same exploration of codebase files or external documentation, give it to an **exploration subagent**. It saves its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
+4. When several tickets need the same exploration of codebase files or external documentation, give it to an **exploration subagent**. It saves its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **developers** focus on implementation rather than exploration.
 
-5. Start one **implementer subagent** per frontier ticket to implement it, each in its own worktree on its own branch. Start each one through the Agent tool with `isolation: "worktree"`. Each implementer subagent
-   - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - calls the Skill tool with `rflow:develop` to build the ticket;
-   - merges the integration branch tip into its own branch before reporting done.
+5. For each frontier ticket, call the Skill tool with `rflow:develop` to start its developer beside the others. Name two trailers for its merge commit, `Ticket: <ticket ref>` and `Spec: <spec ref>`, each `#<number>` on GitHub or the file's path from the repo root on a local tracker. `rflow:finish` resolves the tickets and spec these trailers name. Done when each frontier ticket has a developer running.
 
-6. Once an **implementer subagent** completes, merge its work into the integration branch with a **merger subagent**, working in the integration worktree. It merges with `git merge --no-ff` and gives the merge commit two trailers, `Ticket: <ticket ref>` and `Spec: <spec ref>`, each `#<number>` on GitHub or the file's path from the repo root on a local tracker. `rflow:finish` resolves the tickets and spec these trailers name.
+6. Once a developer's branch is merged into the integration branch, start a developer for each ticket that joins the **frontier**, as step 5 does. Done when every ticket's branch is merged.
 
-7. When this changes the **frontier**, start an implementer subagent for each new frontier ticket.
+7. Once every ticket is merged, run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status` for the `base` branch and the `ref` lines. Then read `${CLAUDE_PLUGIN_ROOT}/references/review-loop.md` and follow it, giving each round's fixes to one subagent working in the integration worktree.
 
-8. Once all tickets are merged, clean up all **implementer subagent** worktrees and branches.
-
-9. Run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status` for the `base` branch and the `ref` lines. Then read `${CLAUDE_PLUGIN_ROOT}/references/review-loop.md` and follow it, giving each round's fixes to one subagent working in the integration worktree, as the merger does.
-
-10. Call the Skill tool with `rflow:finish` to ship the integration branch.
+8. Call the Skill tool with `rflow:finish` to ship the integration branch.

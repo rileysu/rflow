@@ -11,6 +11,14 @@ A horizontal slice is work distributed across the same layer for multiple functi
 
 A vertical slice is a thin but complete implementation of some functionality end to end, comprised of all necessary layers, providing direct feedback once complete.
 
+# Work Item
+
+A piece of code work that one fresh context can finish, with acceptance criteria and the seams its tests use, such as an Implementation ticket or an ad hoc request. A work item can be blocked by others, and it is ready once every blocker has merged.
+
+# Context Pointer
+
+A reference that a reader follows in place of a copy of the text, such as an issue number, a file path or a commit.
+
 # Foreground Agent/s
 
 A subagent or subagents that block ongoing foreground work.

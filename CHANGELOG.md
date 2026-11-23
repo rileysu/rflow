@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0
+
+- `develop` starts one `rflow:developer` agent per ticket whenever the calling flow asks for one, briefed from `agent-ticket.md`. A developer that runs alone builds in the current worktree. Developers that run beside each other each get a worktree from `rflow open --base <current branch>`, and once each reports, `develop` merges its branch back with `--no-ff`, runs the full suite and removes the branch with `rflow close`. A subagent takes a merge only when it conflicts. The developer holds the test rules and the slice loop, runs each slice's checks from `docs/development.md` in place of typechecking, and returns each acceptance criterion with its test.
+- `implement-spec` calls `develop` for each frontier ticket, naming the `Ticket:` and `Spec:` trailers for its merge commit. `implement-ticket` and `tweak-pr` call `develop` for one developer in their own worktree.
+- `rflow open --base <branch>` starts a new branch from a local branch in place of the default branch.
+- `rflow close` also removes a branch whose commits are all on the branch of the worktree it runs in.
+
+## 0.10.1
+
+- `design-code` holds `tests.md` and `mocking.md`, which moved from `develop`. `develop` calls `design-code`.
+
 ## 0.10.0
 
 - `write-tickets` publishes Research, Prototype and Task tickets from `research.md`, `prototype.md` and `task.md` templates, so every ticket type in `tickets.md` has a template.

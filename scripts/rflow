@@ -29,11 +29,11 @@ help() {
   cat <<EOF
 rflow <command>, where values print to stdout as key=value lines and errors to stderr.
 
-  open <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch or resumed when it exists. Prints the status lines. <type> is ${TYPES// /|}.
+  open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. Prints the status lines. <type> is ${TYPES// /|}.
   open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
   status  In a worktree, prints worktree= branch= base= main_checkout= commits= uncommitted= and one ref= per Ticket or Spec commit trailer.
   ship [--title <title> --body-file <file>] [--no-pr]  In a worktree, pushes the branch, opens its pull request from the title and body when it has none, and waits for its checks. Prints pr=<url|none> and checks=<pass|none>. --no-pr only pushes.
-  close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin or in a merged pull request.
+  close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin, on the branch of the worktree it runs in, or in a merged pull request.
   frontier <issue>  Prints open=<count of open sub-issues>, then <number> <labels> <title>, tab separated, per open sub-issue that nothing blocks and nobody is assigned.
   resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, then closes it.
   ticket [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>.
@@ -132,11 +132,12 @@ catch_up() {
   git branch --quiet --set-upstream-to="origin/$1" "$1"
 }
 
-# <main> <branch> <create>: makes sure one rflow worktree holds <branch>, caught up with origin,
-# and prints its state. The branch comes from the worktree or local branch that already holds
-# it, else from origin, else, when <create> is true, new from the base. Runs in the main checkout.
+# <main> <branch> <create> [from]: makes sure one rflow worktree holds <branch>, caught up with
+# origin, and prints its state. The branch comes from the worktree or local branch that already
+# holds it, else from origin, else, when <create> is true, new from <from> or the base. Runs in
+# the main checkout.
 ensure_worktree() {
-  local main=$1 branch=$2 create=$3 held path remote=false
+  local main=$1 branch=$2 create=$3 from=${4:-} held path remote=false
   git worktree prune
   held=$(branch_worktree "$branch")
   path=${held:-$(worktree_path "$main" "$branch")}
@@ -155,16 +156,22 @@ ensure_worktree() {
   elif $remote; then
     git worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
   elif $create; then
-    git worktree add --quiet -b "$branch" "$path" "$(base_branch "$main")" >&2
+    git worktree add --quiet -b "$branch" "$path" "${from:-$(base_branch "$main")}" >&2
   else
     die "branch $branch exists neither locally nor on origin"
   fi
   describe "$main" "$path"
 }
 
-# <type> <title...>
+# [--base <branch>] <type> <title...>
 open_branch() {
-  local type=$1 name main
+  local from='' type name main
+  if [ "$1" = --base ]; then
+    [ $# -ge 4 ] || usage open
+    from=$2
+    shift 2
+  fi
+  type=$1
   shift
   [[ " $TYPES " == *" $type "* && $type != *" "* ]] || die "type '$type' is not one of ${TYPES// /|}"
   # A kebab-case slug of the title's first five words.
@@ -172,8 +179,9 @@ open_branch() {
   [ -n "$name" ] || die "the title '$*' has no letters or digits to name a branch with"
   main=$(main_checkout)
   cd "$main"
+  [ -z "$from" ] || git show-ref --verify --quiet "refs/heads/$from" || die "base branch $from does not exist locally"
   sync_base "$main"
-  ensure_worktree "$main" "$type/$name" true
+  ensure_worktree "$main" "$type/$name" true "$from"
 }
 
 # <number|url>: the pull request's own branch, so commits made in the worktree push to it.
@@ -266,19 +274,22 @@ ship() {
   await_checks "$url"
 }
 
-# <branch>: deletes the branch only when each of its commits is on the base branch or its
-# upstream, or a merged pull request took its tip, as after a squash merge deleted the upstream.
+# <branch>: deletes the branch only when each of its commits is on the base branch, its upstream
+# or the branch of the worktree close runs in, as after a merge into an integration branch, or a
+# merged pull request took its tip, as after a squash merge deleted the upstream.
 close_branch() {
-  local branch=$1 main base upstream path
+  local branch=$1 main base upstream here path
+  here=$(git branch --show-current 2>/dev/null) || here=
+  [ "$here" != "$branch" ] || here=
   main=$(main_checkout)
   cd "$main"
   git show-ref --verify --quiet "refs/heads/$branch" || die "branch $branch does not exist"
   base=$(base_branch "$main")
   upstream=$(git rev-parse --abbrev-ref --quiet "$branch@{upstream}" 2>/dev/null) || upstream=$base
-  if [ "$(git rev-list --count "$branch" --not "$base" "$upstream")" -ne 0 ] &&
+  if [ "$(git rev-list --count "$branch" --not "$base" "$upstream" ${here:+"$here"})" -ne 0 ] &&
     ! gh pr list --head "$branch" --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null |
       grep -qxF "$(git rev-parse "$branch")"; then
-    die "$branch has commits that are on neither $base nor origin; kept its worktree and branch. Run rflow ship in its worktree first, or ask the user before discarding them"
+    die "$branch has commits that are on neither $base, origin nor ${here:-the current branch}; kept its worktree and branch. Run rflow ship in its worktree first, or ask the user before discarding them"
   fi
   path=$(branch_worktree "$branch")
   [ -z "$path" ] || git worktree remove "$path"
