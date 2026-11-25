@@ -8,4 +8,4 @@
 
 ## Found during
 
-<the issue or pull request the session was working on>
+<the issue, pull request or audit the reporter was working on or lack thereof>

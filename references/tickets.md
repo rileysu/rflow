@@ -13,7 +13,7 @@ Each ticket has one type, which says what resolving it produces, and one session
 | Prototype | A throwaway artifact and the answer it gave to one question | The answer can be measured | The answer is the human's reaction |
 | Grilling | A decision reached in conversation with the human | Never | Always |
 | Task | Manual work that a decision was waiting on | The agent can do the work | The human does the work from a checklist |
-| Report | The tickets or spec a flow made from it, or the decision that it is not planned | Never | Always |
+| Report | Tickets of any type or a spec that a flow made from it, or the decision that it is not planned | Never | Always |
 
 # Parents
 
@@ -32,16 +32,17 @@ Each issue that ships a pull request, being a spec or an Implementation ticket w
 
 # Labels
 
-Labels carry the type, session and kind on GitHub. Flows apply them by the names below, and `/rflow:setup` creates every one.
+Labels carry the type, session, kind and report route on GitHub. Flows apply them by the names below, and `/rflow:setup` creates every one.
 
 | Label | Carried by |
 | --- | --- |
 | `type:<type>`, one per row of the Types table in lower case, eg `type:implementation` | Every ticket |
 | `session:afk`, `session:hitl` | Every ticket |
+| `report:bug`, `report:request` | Every Report |
 | `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
 
 # Reports
 
-A Report ticket says what someone saw or wants, in their own words. Any session or person files one for anything out of scope of the current ticket, with whatever evidence is already at hand and with no parent.
+A Report ticket is an unsubstantiated lead. It says what someone saw or wants, in the reporter's own words, with whatever evidence is already at hand, and nobody has yet confirmed its cause or decided what would resolve it. Any session, person or audit files one for anything outside the work at hand, with no parent. Its `report:bug` label marks a claim of broken behaviour and its `report:request` label marks anything else, recording what the reporter claims rather than a verdict.
 
-The human turns a report into work by naming it to a flow, `investigate` for broken behaviour and `grill` for anything else. That flow makes the tickets, and closes the report as not planned or with a resolution comment that links the tickets or spec it produced.
+The human turns a report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. That flow substantiates the report, then either closes it with a comment linking the tickets or spec that resolve it, or closes it as not planned.
