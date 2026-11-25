@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+
+- `/rflow:setup` is rewritten for the current doc layout and works again, since it called the `rflow settings`, `rflow docs` and `rflow open --no-tracker` commands that the script no longer has. It merges `.claude/settings.json` and `opencode.json`, whose `instructions` now load `docs/development.md` into OpenCode, copies `models.json` to the repo root, writes `docs/development.md` through `document-development`, adds a `## rflow` section to `CLAUDE.md` that points at the development guide, glossary and ADRs, and creates the labels. It no longer writes `docs/agents/`, the `## Agent skills` block, `docs/research/` or `docs/misc/`, and its settings template no longer allows `/tmp/rflow`.
+- Each agent names a `tier` in its frontmatter: `developer`, `researcher` and `reviewer` are `deep`, and `integrator` is `fast`. `develop`, `research` and `review-code` start each agent with the model `models.json` names for its tier and harness, following `references/models.md`, and leave the model unset in a repo without `models.json`.
+- `setup` is no longer adapted from Matt Pocock's skills.
+- OpenCode loads rflow from a local directory again, since `package.json` now names `opencode/plugin.js` in `exports` and the stale root `index.js`, which OpenCode loaded in its place and which registered nothing, is gone.
+
 ## 0.12.0
 
 - `/rflow:implement <ref>` replaces `/rflow:implement-ticket` and `/rflow:implement-spec`. It builds any issue that ships its own pull request, being an Implementation ticket with no parent or every open ticket of a spec, through `develop` on one branch named by the issue's kind. For any other issue, such as a ticket in a spec, it stops and names the issue that ships it. It reviews with `review-code` in its own step, which replaces `references/review-loop.md`, and each round's fixes go to one subagent in the worktree, for a ticket as for a spec. `tweak-pr` still names the removed reference. The exploration subagent step and the `rflow sync` call, which named no `rflow` command, are gone, and the flow reads issues with `gh` only.

@@ -2,6 +2,7 @@
 name: developer
 description: Builds one work item test-first in the worktree its brief names and reports each acceptance criterion with its test. Use for each work item rflow:develop starts.
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill
+tier: deep
 ---
 
 # Developer

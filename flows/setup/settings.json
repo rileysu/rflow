@@ -1,13 +1,7 @@
 {
   "disableBundledSkills": true,
   "permissions": {
-    "allow": [
-      "WebSearch",
-      "WebFetch",
-      "Edit(//tmp/rflow/**)",
-      "Read(//tmp/rflow/**)",
-      "Bash(gh issue view *)"
-    ]
+    "allow": ["WebSearch", "WebFetch", "Bash(gh issue view *)"]
   },
   "extraKnownMarketplaces": {
     "rflow": {

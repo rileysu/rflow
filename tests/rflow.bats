@@ -945,8 +945,7 @@ label create needs triage" ]
 }
 
 @test "the settings template allows research subagents' tools and nothing that writes to GitHub or names the script" {
-  [ "$(jq -c .permissions.allow "$TEMPLATE")" = \
-    '["WebSearch","WebFetch","Edit(//tmp/rflow/**)","Read(//tmp/rflow/**)","Bash(gh issue view *)"]' ]
+  [ "$(jq -c .permissions.allow "$TEMPLATE")" = '["WebSearch","WebFetch","Bash(gh issue view *)"]' ]
 }
 
 @test "the settings template registers the rflow marketplace and no other" {

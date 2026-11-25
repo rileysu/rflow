@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Routing
 
-Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Each reviewer reads the entire scope itself and answers only its assigned question. The reviewer's definition holds its tools and report format, so its brief names the question as this skill defines it, the scope's bounds as git refs, the worktree to read from, and the files the question rests on.
+Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. Each reviewer reads the entire scope itself and answers only its assigned question. The reviewer's definition holds its tools and report format, so its brief names the question as this skill defines it, the scope's bounds as git refs, the worktree to read from, and the files the question rests on.
 
 ## Questions
 

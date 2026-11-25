@@ -2,6 +2,7 @@
 name: integrator
 description: Merges one developer's branch into the current branch, settles conflicts, runs the full test suite and removes the developer's worktree. Use for each branch rflow:develop integrates.
 tools: Read, Edit, Write, Grep, Glob, Bash
+tier: fast
 ---
 
 # Integrator

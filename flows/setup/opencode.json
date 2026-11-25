@@ -1,3 +1,4 @@
 {
-  "plugins": ["rflow@git+https://github.com/rileysu/rflow.git"]
+  "plugins": ["rflow@git+https://github.com/rileysu/rflow.git"],
+  "instructions": ["docs/development.md"]
 }

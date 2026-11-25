@@ -22,7 +22,7 @@ SOFTWARE.
 
 ---
 
-flows/implement, flows/audit, flows/tweak-pr, flows/wayfinder, flows/setup, flows/to-spec, flows/to-tickets,
+flows/implement, flows/audit, flows/tweak-pr, flows/wayfinder, flows/to-spec, flows/to-tickets,
 practices/grilling, practices/document-domain, practices/document-decisions,
 practices/diagnose-bugs, practices/design-code, practices/review-code,
 practices/develop, practices/write-pr, practices/research and practices/prototype are

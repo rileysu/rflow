@@ -17,7 +17,7 @@ Researching is better than assuming when either cost of failure, complexity, or 
 
 ## Routing
 
-Start one researcher per question through the Agent tool with `subagent_type: "rflow:researcher"`. Use background agents when possible, and foreground agents when the outcome blocks foreground work. The researcher's definition holds its tools and its use of primary sources, so its brief names the question, its scope and the report's shape.
+Start one researcher per question through the Agent tool with `subagent_type: "rflow:researcher"`. Give each researcher the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. Use background agents when possible, and foreground agents when the outcome blocks foreground work. The researcher's definition holds its tools and its use of primary sources, so its brief names the question, its scope and the report's shape.
 
 Always split invocations into separable contexts for each researcher to explore. Use the intuition of whether a single document would contain information to handle both questions to decide how to split effectively.
 

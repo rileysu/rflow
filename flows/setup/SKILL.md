@@ -1,79 +1,49 @@
 ---
 name: setup
-description: Prepare a repo for rflow in one command, with Claude Code and OpenCode project settings, the GitHub tracker, single-context domain docs and labels, delivered through a worktree.
+description: Prepare a repo for rflow in a chore worktree, with Claude Code and OpenCode settings, agent models, the development guide, pointers in CLAUDE.md and the ticket labels, then finish.
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/setup-matt-pocock-skills/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow always writes the GitHub tracker doc and the single-context domain doc, removes the explore, ask, draft and confirm steps, the other trackers, the multi-context layout and the triage labels and PR triage section, and runs the result inside its own worktree flow. The tracker template starts from this repo's docs/agents/issue-tracker.md rather than that commit, so its "Read an issue", sub-issue, "fetch the relevant ticket" and "Child ticket" text follows upstream 49dd158, and rflow changes its shell examples to single quotes and body files. -->
-
 # Setup
 
-Setup runs every step below in one go, with no question for the user. It always chooses the GitHub tracker and a single-context layout, and the pull request body states both choices for the user to review. When a command fails, report its message and stop.
+Setup prepares a repo so that every other flow runs in it, for teammates on Claude Code and OpenCode alike. Each step has one sensible outcome, so setup asks the user nothing, and the pull request states what it did for the user to review. A re-run brings the repo up to date with this version of rflow and keeps every choice the team has made since.
 
-1. Open the worktree. The issue tracker doc does not exist yet, so `--no-tracker` skips that check.
+## Definitions
 
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open --no-tracker chore 'rflow setup'
-   ```
+Read `${CLAUDE_PLUGIN_ROOT}/references/docs.md` and `${CLAUDE_PLUGIN_ROOT}/references/models.md` if you haven't already.
 
-   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree.
+## Process
 
-2. Merge both harness templates on every run, so teammates on Claude Code and OpenCode share the repo: [settings.json](settings.json) into the worktree's `.claude/settings.json`, and [opencode.json](opencode.json) into its `opencode.json`.
+1. Open the worktree.
 
    ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" settings "${CLAUDE_SKILL_DIR}/settings.json"
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" settings "${CLAUDE_SKILL_DIR}/opencode.json"
+   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open chore 'rflow setup'
    ```
 
-   Report each merged file the commands print.
+   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
 
-3. Write the tracker and domain docs from [issue-tracker-github.md](issue-tracker-github.md) and [domain.md](domain.md), running from the worktree root.
+2. Merge `${CLAUDE_SKILL_DIR}/settings.json` into the worktree's `.claude/settings.json` and `${CLAUDE_SKILL_DIR}/opencode.json` into its `opencode.json`, creating either file when it is missing. The first enables rflow in Claude Code, and the second enables it in OpenCode and loads the development guide into every OpenCode session. Done when each file holds every key and value of its template, keeps every other key it had, and holds each array entry from either side once.
 
-   ```sh
-   mkdir -p docs/agents
-   cp "${CLAUDE_SKILL_DIR}/issue-tracker-github.md" docs/agents/issue-tracker.md
-   cp "${CLAUDE_SKILL_DIR}/domain.md" docs/agents/domain.md
-   ```
+3. Copy `${CLAUDE_SKILL_DIR}/models.json` to `models.json` at the worktree root, or add each tier it lacks when the repo already has one. Done when `models.json` names a `claude` and an `opencode` model for every tier in the template, and keeps each model the team already chose.
 
-   The step is done when `docs/agents/` holds both files.
+4. Call the Skill tool with `rflow:document-development` and write the development guide from the repo. The `developer` and `integrator` agents verify their work with the checks it lists. Done when `docs/development.md` meets the skill's goal.
 
-4. Write the block below into `CLAUDE.md` at the worktree root when that file exists, else into `AGENTS.md` when that file exists, else into a new `CLAUDE.md`. Replace an existing `## Agent skills` section in place, along with its subsections, and otherwise append the block, leaving every other section as it is. The step is done when the file holds exactly one `## Agent skills` section.
+5. Write the section below into `CLAUDE.md` at the worktree root, creating the file when it is missing. Replace an existing `## rflow` section in place, and otherwise append the section, leaving every other section as it is. Done when `CLAUDE.md` holds exactly one `## rflow` section.
 
    ```markdown
-   ## Agent skills
+   ## rflow
 
-   ### Issue tracker
-
-   Issues live in this repo's GitHub Issues, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-   ### Domain docs
-
-   Single-context: root `GLOSSARY.md` + `docs/adr/`; research notes under `docs/research/`, documents that fit nowhere else under `docs/misc/`. See `docs/agents/domain.md`.
+   - @docs/development.md is how to develop this repo.
+   - `docs/glossary.md` holds what this project's terms mean.
+   - `docs/adr/` holds why each hard decision went the way it did.
    ```
 
-5. Create the shared docs directories: `docs/research/` for research notes, one file per topic; `docs/adr/` for the ADRs the `rflow:document-decisions` skill writes, one per file, named `NNNN-slug.md`; and `docs/misc/` for documents that fit nowhere else in `docs/`.
-
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" docs
-   ```
-
-   It prints the one-line `README.md` it creates in each directory and leaves every existing file alone.
-
-6. Create the labels rflow applies, which are every label the Labels section of `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` names. This is setup's first `gh` command, so in a repo with no GitHub remote it fails here.
+6. Create every label that the Labels section of `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` names. The command creates only the labels the repo lacks and prints `created <label>` for each, which you report.
 
    ```sh
    "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" labels '<label>' '<label>' ...
    ```
 
-   It creates only the labels the repo lacks and prints `created <label>` for each, which you report.
+7. Commit every file the steps above wrote with the message `chore: set up rflow`. A re-run that changed no file has nothing to commit. Done when `git status --short` prints nothing.
 
-7. Commit everything the steps above wrote, naming the file that holds the block. When `git status --short` already prints nothing, a re-run changed no file and there is nothing to commit.
-
-   ```sh
-   git add -- .claude/settings.json opencode.json docs '<the file that holds the block>'
-   git commit -m 'chore: set up rflow with the GitHub tracker and a single-context layout'
-   ```
-
-   The step is done when `git status --short` prints nothing.
-
-8. In the same turn, call the Skill tool with `rflow:finish`.
+8. Call the Skill tool with `rflow:finish` to ship the branch.

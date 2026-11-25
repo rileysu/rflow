@@ -2,6 +2,7 @@
 name: researcher
 description: Answers one research question against primary sources and returns cited findings. Use for each question rflow:research asks.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
+tier: deep
 ---
 
 # Researcher

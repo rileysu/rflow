@@ -4,7 +4,7 @@ A plugin for Claude Code and OpenCode that runs work in worktree flows, with the
 
 ## Install
 
-The flows use `git`, `jq` during setup, and `gh` for a GitHub tracker and `/rflow:review-pr`.
+The flows use `git` and `gh` for a GitHub tracker and `/rflow:review-pr`.
 
 ### Claude Code
 
@@ -29,7 +29,7 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 
 | Command | Branch | Does | You type |
 | --- | --- | --- | --- |
-| `/rflow:setup` | `chore/rflow-setup` | Writes `.claude/settings.json`, `opencode.json`, the GitHub tracker and single-context domain docs in `docs/agents/`, and the `## Agent skills` block, and creates the labels | Nothing |
+| `/rflow:setup` | `chore/rflow-setup` | Merges `.claude/settings.json` and `opencode.json`, writes `models.json` and `docs/development.md`, adds the `## rflow` section to `CLAUDE.md`, and creates the labels | Nothing |
 | `/rflow:grill <topic>` | `docs/<topic>` | Grills with glossary and ADRs | `/rflow:to-tickets`, after `/rflow:to-spec` for a spec |
 | `/rflow:investigate <bug>` | `docs/<bug>` | Diagnoses the cause, leaving the fix to the tickets | Same as grill |
 | `/rflow:audit [scope]` | `docs/audit-<scope>`, or `docs/audit-<YYYY-MM-DD>` with no scope | Sweeps a path, area, git ref or the hot spots for bugs, deepening opportunities and doc drift, and logs the findings you pick | Same as grill |
@@ -51,7 +51,9 @@ Claude Code asks for approval each time a flow enters its worktree, because the 
 
 ## Settings written by setup
 
-`/rflow:setup` merges [flows/setup/settings.json](flows/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [flows/setup/opencode.json](flows/setup/opencode.json) into `opencode.json` by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too.
+`/rflow:setup` merges [flows/setup/settings.json](flows/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [flows/setup/opencode.json](flows/setup/opencode.json) into `opencode.json` by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too, and loads `docs/development.md` into every OpenCode session through `instructions`.
+
+Setup also copies [flows/setup/models.json](flows/setup/models.json) to `models.json` at the repo root. Each agent in `agents/` names a `tier`, being `fast`, `standard` or `deep`, and `models.json` names the model of each tier for Claude Code and for OpenCode. Edit it to change which model an agent runs on, such as an OpenCode provider other than OpenRouter. Without it, agents run on the session's model.
 
 ## Development
 
@@ -67,4 +69,4 @@ CI runs the first four. Conventions for skills and the script are in [.claude/CL
 
 ## License
 
-MIT. The flows `implement`, `audit`, `tweak-pr`, `wayfinder`, `setup`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
+MIT. The flows `implement`, `audit`, `tweak-pr`, `wayfinder`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
