@@ -67,7 +67,7 @@ _Avoid_: Spec change, scope change, follow-up, addition
 ## Wayfinding
 
 **Wayfinder**:
-A flow that charts an effort too big for one session of deciding as a map of decision tickets, then resolves them across sessions until the way to the destination is clear and `plan` can take it.
+A flow that charts a question too big for one session of deciding as a map of decision tickets, then resolves them across sessions until the user agrees the answer and the next steps it leads to.
 _Avoid_: Planner
 
 **Map**:
@@ -75,8 +75,8 @@ The parent issue, labelled `type:map`, that indexes one wayfinder effort, naming
 _Avoid_: Epic, plan, roadmap
 
 **Destination**:
-What reaching the end of a map looks like, being the topic `plan` turns into a spec or a ticket, or decides against.
-_Avoid_: Goal, outcome, target
+The one question a map exists to answer, phrased so that its answer is a set of decisions rather than a deliverable. It is reached when the user agrees the answer is recorded with every decision it needs, including its next steps.
+_Avoid_: Goal, outcome, target, deliverable
 
 **Decision ticket**:
 A Research, Prototype, Grilling or Task ticket, holding one question to answer or one piece of manual work an answer waits on, with or without a map as its parent.

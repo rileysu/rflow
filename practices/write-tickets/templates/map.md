@@ -1,10 +1,10 @@
 ## Destination
 
-<what reaching the end of this map looks like, being the topic `/rflow:plan` will turn into a spec or a ticket, in one or two lines>
+<the one question this map answers, phrased so that its answer is a set of decisions rather than a deliverable, in one or two lines>
 
 ## Notes
 
-<the domain, the skills every session should consult and the standing preferences for this effort, or "None". Notes never permit building the destination.>
+<the domain, the skills every session should consult and the standing preferences for this effort, or "None". Notes never permit building.>
 
 ## Decisions so far
 
@@ -16,4 +16,4 @@
 
 ## Out of scope
 
-<one line per piece of work ruled beyond the destination, with why, linking the closed ticket when there is one, or "None">
+<one line per question ruled beyond the destination, with why, linking the closed ticket when there is one, or "None">

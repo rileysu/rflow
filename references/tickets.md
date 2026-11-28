@@ -22,11 +22,11 @@ A ticket has a spec, a map or no parent. A parent is an issue that holds its tic
 | Parent | Holds | Resolved by |
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
-| Map | Research, Prototype, Grilling and Task tickets | `plan` publishing the work its destination leads to, or deciding against it |
+| Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps it leads to, once the user agrees it |
 
 An Implementation ticket with no parent ships as its own pull request.
 
-A map plans and never builds, so it holds no Implementation ticket, and its tickets read the same as tickets with no parent. A Research, Prototype, Grilling or Task ticket resolves the same way inside a map or outside one.
+A map decides and never builds, so it holds no Implementation ticket, and its tickets read the same as tickets with no parent. A Research, Prototype, Grilling or Task ticket resolves the same way inside a map or outside one.
 
 A spec holds no human work, so that its tickets build without anyone present. Manual work that only the human can do, such as creating a secret the code reads or a step after the merge, is a HITL Task with no parent. It blocks the issue that ships the pull request when the code needs it first, and that issue blocks it when it follows the merge.
 
