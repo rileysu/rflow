@@ -67,19 +67,19 @@ _Avoid_: Spec change, scope change, follow-up, addition
 ## Wayfinding
 
 **Wayfinder**:
-A flow that charts an effort too big for one session as a map of decision tickets, then resolves them across sessions until the way to the destination is clear.
+A flow that charts an effort too big for one session of deciding as a map of decision tickets, then resolves them across sessions until the way to the destination is clear and `plan` can take it.
 _Avoid_: Planner
 
 **Map**:
-The issue that indexes one wayfinder effort, naming its destination and notes and listing the decisions made so far, the fog and what is out of scope.
+The parent issue, labelled `type:map`, that indexes one wayfinder effort, naming its destination and notes and listing the decisions made so far, the fog and what is out of scope.
 _Avoid_: Epic, plan, roadmap
 
 **Destination**:
-What reaching the end of a map looks like, being a spec to hand off, a decision to lock or a change made in place.
+What reaching the end of a map looks like, being the topic `plan` turns into a spec or a ticket, or decides against.
 _Avoid_: Goal, outcome, target
 
 **Decision ticket**:
-A child issue of a map holding one question to decide, or one piece of work a decision waits on.
+A Research, Prototype, Grilling or Task ticket, holding one question to answer or one piece of manual work an answer waits on, with or without a map as its parent.
 _Avoid_: Story, implementation ticket
 
 **Frontier**:
@@ -87,11 +87,11 @@ The decision tickets of a map that are open, unclaimed and blocked by no open ti
 _Avoid_: Backlog, queue, ready list
 
 **Fog**:
-The decisions a map can tell are coming but cannot yet phrase sharply enough to ticket.
+The questions a map can tell are coming but cannot yet phrase sharply enough to ticket, or that wait on an open ticket.
 _Avoid_: Unknowns, TBD
 
 **Research notes**:
-The cited facts a research subagent gathers to answer one decision ticket, posted as its resolution comment.
+The cited facts research gathers to answer one Research ticket, posted as its resolution comment.
 _Avoid_: Findings, research results
 
 **Resolution comment**:
@@ -99,5 +99,5 @@ The closing comment on an issue that records why it closed, such as a decision t
 _Avoid_: Answer, summary, closing note
 
 **Prototype branch**:
-A branch holding a throwaway prototype that a decision ticket links to, pushed and never merged.
+A branch holding a throwaway prototype that a Prototype ticket's resolution comment links to, pushed and never merged.
 _Avoid_: Spike, experiment branch

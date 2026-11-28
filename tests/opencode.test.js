@@ -251,7 +251,7 @@ const practiceCopies = [
   { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
   { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
   { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
-  { name: "prototype", files: ["LOGIC.md", "SKILL.md", "UI.md"] },
+  { name: "prototype", files: ["SKILL.md"] },
 ];
 
 // The plugin rewrites only SKILL.md, so a supporting file reaches OpenCode as written.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- Manual work that only the user can do, such as creating a secret the code reads or a step after the merge, is a HITL Task with no parent, linked to the spec or Implementation ticket by a blocking edge, so a spec still holds only AFK Implementation tickets. `plan` publishes these Tasks beside the work, and the Task type now covers manual work that a pull request waits on. ADR 0003 records the decision.
+
 ## 0.13.0
 
 - `/rflow:setup` is rewritten for the current doc layout and works again, since it called the `rflow settings`, `rflow docs` and `rflow open --no-tracker` commands that the script no longer has. It merges `.claude/settings.json` and `opencode.json`, whose `instructions` now load `docs/development.md` into OpenCode, copies `models.json` to the repo root, writes `docs/development.md` through `document-development`, adds a `## rflow` section to `CLAUDE.md` that points at the development guide, glossary and ADRs, and creates the labels. It no longer writes `docs/agents/`, the `## Agent skills` block, `docs/research/` or `docs/misc/`, and its settings template no longer allows `/tmp/rflow`.

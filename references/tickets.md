@@ -12,7 +12,7 @@ Each ticket has one type, which says what resolving it produces, and one session
 | Research | Facts from primary sources that answer one question | Always | Never |
 | Prototype | A throwaway artifact and the answer it gave to one question | The answer can be measured | The answer is the human's reaction |
 | Grilling | A decision reached in conversation with the human | Never | Always |
-| Task | Manual work that a decision was waiting on | The agent can do the work | The human does the work from a checklist |
+| Task | Manual work that a decision or an issue that ships a pull request was waiting on | The agent can do the work | The human does the work from a checklist |
 | Report | Tickets of any type or a spec that a flow made from it, or the decision that it is not planned | Never | Always |
 
 # Parents
@@ -22,9 +22,13 @@ A ticket has a spec, a map or no parent. A parent is an issue that holds its tic
 | Parent | Holds | Resolved by |
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
-| Map | Tickets of any type | A clear way to its destination, with every ticket closed |
+| Map | Research, Prototype, Grilling and Task tickets | `plan` publishing the work its destination leads to, or deciding against it |
 
 An Implementation ticket with no parent ships as its own pull request.
+
+A map plans and never builds, so it holds no Implementation ticket, and its tickets read the same as tickets with no parent. A Research, Prototype, Grilling or Task ticket resolves the same way inside a map or outside one.
+
+A spec holds no human work, so that its tickets build without anyone present. Manual work that only the human can do, such as creating a secret the code reads or a step after the merge, is a HITL Task with no parent. It blocks the issue that ships the pull request when the code needs it first, and that issue blocks it when it follows the merge.
 
 # Kinds
 
@@ -36,10 +40,12 @@ Labels carry the type, session, kind and report route on GitHub. Flows apply the
 
 | Label | Carried by |
 | --- | --- |
-| `type:<type>`, one per row of the Types table in lower case, eg `type:implementation` | Every ticket |
+| `type:<type>`, one per row of the Types and Parents tables in lower case, eg `type:implementation` or `type:map` | Every ticket and parent |
 | `session:afk`, `session:hitl` | Every ticket |
 | `report:bug`, `report:request` | Every Report |
 | `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
+
+A flow treats an issue as a map only when it carries `type:map`, since specs published before the parent labels carry no `type:spec`.
 
 # Reports
 

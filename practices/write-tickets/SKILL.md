@@ -22,7 +22,7 @@ The body records the decisions it is given and adds none of its own, so a reader
 Every issue goes through one command, with its labels following the Labels section of tickets.md.
 
 ```sh
-"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" ticket [--parent '<spec number>'] [--blocked-by '<issue number>']... --label '<label>'... --title '<title in letters, digits and spaces>' --body-file '<file>'
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" ticket [--parent '<spec or map number>'] [--blocked-by '<issue number>']... --label '<label>'... --title '<title in letters, digits and spaces>' --body-file '<file>'
 ```
 
 It prints `issue=<number>`. A parent and each blocker need their numbers before the issues that point at them can be published. When the command fails, fix what its message names and run it again, since it reuses the open issue with the same title and adds only what is missing.

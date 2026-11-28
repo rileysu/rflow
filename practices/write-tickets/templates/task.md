@@ -1,6 +1,6 @@
 ## Work
 
-<the manual work this ticket does, and why a decision waits on it>
+<the manual work this ticket does, and why a decision or a pull request waits on it>
 
 ## Steps
 
