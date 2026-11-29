@@ -25,10 +25,12 @@ setup() {
   # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of
   # issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
   # `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view` answers
-  # $GH_EDITED_ISSUE_JSON when it is set.
+  # $GH_EDITED_ISSUE_JSON when it is set. Every call writes a hint to stderr when $GH_HINT is set,
+  # as gh 2.106 does beside the answer of `pr view`.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
+[ -z "${GH_HINT:-}" ] || echo "hint: use gh event listen instead of polling" >&2
 answer() { # <json> <args...>: the json through the --jq among the args
   local json=$1 q=.
   shift
@@ -822,6 +824,20 @@ checks=none" ]
   has "checks=pass"
   [ "$(calls 'pr checks')" -eq 1 ]
   [ "$(wc -l <"$BATS_TEST_TMPDIR/pr-views")" -eq 3 ]
+}
+
+@test "ship reads the head and the checks from gh's answer when gh also writes a hint to stderr" {
+  shippable
+  export GH_HINT=1 GH_CHECKS="pending fail"
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 1 ]
+  has "fail	test"
+  [ "$(calls 'pr checks')" -eq 2 ]
+  rm "$CALLS"
+  export GH_CHECKS=pass
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 0 ]
+  has "checks=pass"
 }
 
 @test "ship skips a fork's pull request whose head shares the branch name" {

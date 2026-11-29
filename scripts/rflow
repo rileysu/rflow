@@ -263,6 +263,15 @@ status() {
 # no checks before that answer is trusted, and ERROR_POLLS failed gh calls in a row end the wait.
 MAX_POLLS=180 UNREPORTED_POLLS=6 ERROR_POLLS=3 POLL_SECONDS=${RFLOW_POLL_SECONDS:-10}
 
+# <command...>: runs the command, printing its stdout, then its stderr only when it fails, and
+# returns its status. gh writes hints to stderr beside a successful answer, which must not reach it.
+answer_of() {
+  local err status
+  { err=$("$@" 2>&1 >&3 3>&-); status=$?; } 3>&1
+  [ "$status" -eq 0 ] || printf '%s\n' "$err"
+  return "$status"
+}
+
 # <pull request url> <commit>: polls the checks until they finish and prints pass or none. A poll
 # trusts the checks only once GitHub shows <commit> as the pull request's head, since until then
 # they are the previous commit's. Right after a push, CI has not registered its runs yet, and gh
@@ -272,11 +281,11 @@ await_checks() {
   local url=$1 commit=$2 polls=0 unreported=0 errors=0 state out
   while :; do
     polls=$((polls + 1))
-    if ! out=$(gh pr view "$url" --json headRefOid --jq .headRefOid 2>&1); then
+    if ! out=$(answer_of gh pr view "$url" --json headRefOid --jq .headRefOid); then
       state=error
     elif [ "$out" != "$commit" ]; then
       state=pending
-    elif ! out=$(gh pr checks "$url" --json bucket,name --jq '.[] | "\(.bucket)\t\(.name)"' 2>&1); then
+    elif ! out=$(answer_of gh pr checks "$url" --json bucket,name --jq '.[] | "\(.bucket)\t\(.name)"'); then
       if [[ $out == *"no checks reported"* ]]; then state=unreported; else state=error; fi
     elif grep -qE '^(fail|cancel)' <<<"$out"; then
       echo "$out" >&2
