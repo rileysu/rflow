@@ -1,5 +1,12 @@
 {
   "disableBundledSkills": true,
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch",
+      "Bash(gh issue view *)"
+    ]
+  },
   "extraKnownMarketplaces": {
     "rflow": {
       "source": {

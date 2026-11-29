@@ -52,15 +52,7 @@ Setup also copies [flows/setup/models.json](flows/setup/models.json) to `models.
 
 ## Development
 
-```sh
-bats tests/                                   # script tests in throwaway repos
-shellcheck -x scripts/rflow tests/rflow.bats
-claude plugin validate . --strict
-npm install && node --test                    # OpenCode plugin tests
-claude --plugin-dir .                         # try the flows
-```
-
-CI runs the first four. Conventions for skills and the script are in [.claude/CLAUDE.md](.claude/CLAUDE.md).
+See [docs/development.md](docs/development.md) for the commands, standards and checks.
 
 ## License
 
