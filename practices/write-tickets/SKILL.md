@@ -9,7 +9,7 @@ A ticket holds everything its reader needs to act on it, so that they never need
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Body
 
@@ -25,7 +25,7 @@ Every issue goes through one command, with its labels following the Labels secti
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" ticket [--parent '<spec or map number>'] [--blocked-by '<issue number>']... --label '<label>'... --title '<title in letters, digits and spaces>' --body-file '<file>'
 ```
 
-It prints `issue=<number>`. A parent and each blocker need their numbers before the issues that point at them can be published. When the command fails, fix what its message names and run it again, since it reuses the open issue with the same title and adds only what is missing.
+It prints `issue=<number>`. A parent and each blocker need their numbers before the issues that point at them can be published. A run again after a failure reuses the open issue with the same title and adds only what is missing.
 
 ## Process
 

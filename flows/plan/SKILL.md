@@ -11,11 +11,11 @@ Planning turns work already decided into one unit of work on GitHub, either a sp
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Topic
 
-The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link or an issue, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`, with the number cut down to digits.
+The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link or an issue, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
 ## Reports
 

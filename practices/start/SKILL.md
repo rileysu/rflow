@@ -7,9 +7,9 @@ description: Open an rflow worktree on its own branch from the default branch, t
 
 The session moves into a worktree on its own branch, cut from the default branch, so the default branch stays clean. The caller passes the branch type and a title.
 
-## Failure
+## Definitions
 
-If any step fails and there is no obvious and correct solution ask the user what to do next and if there is no user then stop and report the error.
+Read `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Process
 

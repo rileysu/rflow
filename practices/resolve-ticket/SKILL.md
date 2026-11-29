@@ -9,7 +9,7 @@ A ticket is resolved when its resolution comment holds the answer and the issue 
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Human in the loop
 
@@ -17,7 +17,7 @@ A HITL ticket resolves only through the human speaking for themselves. Never ans
 
 ## Claim
 
-Claim the ticket before any work, so a session under another gh login skips it. The assignee is the claim, so a ticket that `claim` refuses as another login's is left alone.
+Claim the ticket before any work, so a session under another gh login skips it. The assignee is the claim.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
@@ -41,7 +41,7 @@ A HITL session that records glossary terms or ADRs calls the Skill tool with `rf
 
 ## Record
 
-Write the resolution comment to a file outside the repo, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and an AFK session adds any new term or decision it surfaced, since only a HITL session records them in a docs worktree.
+Write the resolution comment to a file, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and an AFK session adds any new term or decision it surfaced, since only a HITL session records them in a docs worktree.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] '<number>' '<comment file>'

@@ -11,7 +11,7 @@ Develop turns work items into tested code on the current branch. Each work item 
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Routing
 

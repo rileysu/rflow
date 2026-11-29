@@ -9,7 +9,7 @@ description: Build a throwaway prototype to answer a question that needs an impl
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Routing
 

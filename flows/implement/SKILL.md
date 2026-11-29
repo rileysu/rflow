@@ -9,9 +9,9 @@ disable-model-invocation: true
 
 # Implement
 
-The reference is `$ARGUMENTS`, an issue number or URL. Ask for one if it is empty. It reaches the shell as its number, digits only.
+The reference is `$ARGUMENTS`, an issue number or URL. Ask for one if it is empty. It reaches the shell as its issue number.
 
-This flow ships one issue as one pull request of code. Read `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` for which issues ship one, what they hold and their kind.
+This flow ships one issue as one pull request of code. Read `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` for which issues ship one, what they hold and their kind, and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` for how to call `rflow` and `gh`.
 
 1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. When it ships no pull request of its own, stop and name the issue that ships it, or `/rflow:plan <map>` for a map labelled `type:map`. Done when the issue ships its own pull request.
 

@@ -10,7 +10,7 @@ Setup prepares a repo so that every other flow runs in it, for teammates on Clau
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/docs.md` and `${CLAUDE_PLUGIN_ROOT}/references/models.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/docs.md`, `${CLAUDE_PLUGIN_ROOT}/references/models.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Process
 

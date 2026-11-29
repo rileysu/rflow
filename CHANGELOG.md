@@ -12,6 +12,7 @@
 - `rflow merge <branch> [--trailer <trailer>]...` merges a branch into the current worktree with `--no-ff` and commits it with each trailer, or prints `conflict=<path>` per conflicted file and fails, leaving the merge for a run again once settled. The `integrator` agent merges through it, and its merge commits no longer keep git's `# Conflicts` comments.
 - The plugin's description no longer mentions a local merge, since every flow ends in a pull request.
 - `prototype` pushes its branch with `rflow ship --no-pr`.
+- `references/commands.md` holds how flows call `rflow` and `gh`, being how ticket and user text is quoted, how free text goes through a file outside the repo, and what to do when a command fails. Every flow, practice and agent that calls either command reads it, so `start` and `finish` drop their own Failure sections, and `plan`, `wayfinder`, `audit`, `implement`, `finish`, `resolve-ticket` and `write-tickets` drop the rules they restated.
 
 ## 0.15.0
 

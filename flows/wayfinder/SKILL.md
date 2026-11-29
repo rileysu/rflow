@@ -15,13 +15,13 @@ Wayfinding charts it as a map on GitHub with the question as its destination, th
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Argument
 
 `$ARGUMENTS` holds an idea, a map or a ticket on a map. Ask for one if it is empty. A number or issue URL is an issue, and any other text is an idea. 
 
-Read an issue with `gh issue view '<number>' --json title,body,labels`, with the number cut down to digits, and read its parent's number and labels with `gh api 'repos/{owner}/{repo}/issues/<number>/parent'`, which fails for an issue with no parent. A map carries `type:map`, and for a ticket on a map the map is its parent. Any other issue is not wayfinder's, so say the issue is on no map, and stop.
+Read an issue with `gh issue view '<number>' --json title,body,labels`, and read its parent's number and labels with `gh api 'repos/{owner}/{repo}/issues/<number>/parent'`, which fails for an issue with no parent. A map carries `type:map`, and for a ticket on a map the map is its parent. Any other issue is not wayfinder's, so say the issue is on no map, and stop.
 
 ## The map
 

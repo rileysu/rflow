@@ -14,7 +14,7 @@ A plugin of worktree flows for Claude Code and OpenCode, holding every skill tho
 - A rule the script enforces (branch names, worktree location, the base branch, trailer parsing, waiting for checks) lives only in `scripts/rflow`. Skills call the script and relay its errors.
 - Claude Code and the OpenCode plugin substitute `${CLAUDE_PLUGIN_ROOT}` only in the body of a SKILL.md or an agent file, and `${CLAUDE_SKILL_DIR}` only in a SKILL.md, so every script call sits in one of those and `references/` holds prose only.
 - Skills keep Claude Code's wording, and the OpenCode plugin rewrites it at registration through the rewrite table in `opencode/rewrite-table.js` (`docs/adr/0001`). Write each Claude-only sentence word for word as its table entry, and add an entry for a new one, so that `node --test` passes.
-- Text from a ticket, issue or user reaches a shell command in single quotes and cut down to letters, digits and spaces, or through a file (`--body-file`), since an issue title can carry `'` or `$(...)`. A path or git ref also keeps `./-_`, starts with a letter, digit, `.` or `_`, and follows `--` where git takes one.
+- How text from a ticket, issue or user reaches a shell command lives in `references/commands.md`, since an issue title can carry `'` or `$(...)`. Skills that call `rflow` or `gh` read that file rather than restating its rules.
 - An adapted upstream skill opens with a comment naming the upstream path, commit, licence and what rflow changed. Re-sync it by diffing upstream from that commit.
 
 ## Script

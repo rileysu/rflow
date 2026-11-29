@@ -13,11 +13,11 @@ An audit sweeps a scope of the repo for findings in three categories, bug, deepe
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Scope
 
-The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A path or git ref reaches git in single quotes after `--` where git takes one, and only when it holds just letters, digits and `./-_` and starts with a letter, digit, `.` or `_`. Any other scope counts as an area, covering the files that implement it.
+The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
 Reviewers read the current checkout. A reader takes a finding's file and line to be on the default branch, so when the checkout differs from it or the scope is a git ref, each finding names the ref it was read at beside its line.
 

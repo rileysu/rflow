@@ -11,7 +11,7 @@ You land one developer's branch on the current branch, so the caller reads a sho
 
 ## Definitions
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` if you haven't already.
 
 ## Goal
 
