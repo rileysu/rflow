@@ -4,7 +4,7 @@ A plugin for Claude Code and OpenCode that runs work in worktree flows, with the
 
 ## Install
 
-The flows use `git` and `gh` for a GitHub tracker and `/rflow:review-pr`.
+The flows use `git`, and `gh` for GitHub issues and pull requests.
 
 ### Claude Code
 
@@ -30,24 +30,19 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 | Command | Branch | Does | You type |
 | --- | --- | --- | --- |
 | `/rflow:setup` | `chore/rflow-setup` | Merges `.claude/settings.json` and `opencode.json`, writes `models.json` and `docs/development.md`, adds the `## rflow` section to `CLAUDE.md`, and creates the labels | Nothing |
-| `/rflow:grill <topic>` | `docs/<topic>` | Grills with glossary and ADRs | `/rflow:to-tickets`, after `/rflow:to-spec` for a spec |
-| `/rflow:investigate <bug>` | `docs/<bug>` | Diagnoses the cause, leaving the fix to the tickets | Same as grill |
-| `/rflow:audit [scope]` | `docs/audit-<scope>`, or `docs/audit-<YYYY-MM-DD>` with no scope | Sweeps a path, area, git ref or the hot spots for bugs, deepening opportunities and doc drift, and logs the findings you pick | Same as grill |
-| `/rflow:to-spec` | The current one | Publishes the conversation as a spec labelled `ready-for-agent` | Confirmation of the test seams |
-| `/rflow:to-tickets [ref]` | The current one | Breaks the conversation, or the spec you name, into tickets labelled `ready-for-agent`, and publishes them to the tracker | Approval of the breakdown |
+| `/rflow:audit [scope]` | None, it runs in the current checkout | Sweeps a path, area, git ref or the hot spots for bugs, deepening opportunities and doc drift, and publishes the findings you pick as Report tickets | The numbers to publish, then `/rflow:investigate <number>` or `/rflow:plan <number>` for each Report |
+| `/rflow:investigate <bug>` | `docs/<bug>` | Diagnoses the cause down to a red loop, a minimised repro, a confirmed hypothesis and a regression test seam, records glossary terms and ADRs, and publishes the fix as one Implementation ticket or a spec with its tickets | Approval of the shape, tickets, Tasks and test seams |
+| `/rflow:plan <what to build \| file \| issue>` | `docs/<topic>` | Grills how to build work already decided, records glossary terms and ADRs, and publishes a spec with its Implementation tickets or one Implementation ticket, plus a HITL Task for manual work | Approval of the shape, tickets, Tasks and test seams |
 | `/rflow:implement <ref>` | `<kind>/<title>` | Implements an Implementation ticket with no parent, or every ticket of a spec in parallel subagents, reviewed until nothing blocks | Nothing |
-| `/rflow:review-pr <pr>` | Detached at the PR head | Two-axis code review, optionally posted | Confirmation to post |
-| `/rflow:tweak-pr <pr> <guidance>` | The PR's own branch | Splits the guidance into cited code changes and requirement changes, edits the spec and its tickets for a requirement change, updates glossary terms and ADRs before the code, builds them, reviewed until nothing blocks | Confirmation when a change edits the spec, a glossary term or an ADR, or needs a new test seam |
-| `/rflow:wayfinder <idea \| map \| ticket>` | `docs/<idea>` or `docs/<ticket>` for a HITL session, plus a pushed, never merged `prototype/<ticket>` for a Prototype ticket | Charts a question too big for one session of deciding as a map of Research, Prototype, Grilling and Task tickets on GitHub, or works the map's AFK frontier tickets in the background beside one HITL ticket, or resolves one such ticket with no map, and closes the map with its answer and next steps | Approval of each new ticket and of the map's answer, then `/rflow:wayfinder <map>` for each next session and `/rflow:plan <map>` for each next step that needs one |
-| `/rflow:finish` | The current one | Ships and cleans up | Only after fixing a failed check |
+| `/rflow:wayfinder <idea \| map \| ticket on a map>` | `docs/<idea>` or `docs/<map>` for charting, `docs/<ticket>` for a HITL session, plus a pushed, never merged `prototype/<ticket>` for a Prototype ticket | Charts a question to decide before anything is built, whether it settles in one session or many, as a map of Research, Prototype, Grilling and Task tickets on GitHub, works the map's AFK frontier tickets in the background beside one HITL ticket, and closes the map with its answer and next steps | Approval of each new ticket and of the map's answer, then `/rflow:wayfinder <map>` for each next session and `/rflow:plan <map>` for each next step that needs one |
 
-Run every flow from the main checkout, on the default branch, except `/rflow:to-spec` and `/rflow:to-tickets`, which run in the conversation and worktree of the flow that hands off to them. Branches are named from the first five words of the topic or title, and start from the default branch after a fast-forward from its remote. `/rflow:tweak-pr` instead checks out the open pull request's own branch, tracking its remote.
+Run every flow from the main checkout, on the default branch. Branches are named from the first five words of the topic or title, and start from the default branch after a fast-forward from its remote. Each flow with a branch ships it through `rflow:finish`.
 
 `/rflow:implement` runs `rflow:review-code` in a loop before it ships. A finding that cites a documented standard or a spec line blocks, and the loop asks you after three rounds that still block. Docs and setup branches ship without a code review.
 
 Claude Code asks for approval each time a flow enters its worktree, because the worktree sits outside `.claude/worktrees/`. No permission rule skips that prompt, and declining it stops the flow.
 
-`/rflow:finish` removes the worktree once checks pass, before the pull request merges. The branch stays on the remote for review comments that come later.
+`rflow:finish` removes the worktree once checks pass, before the pull request merges. The branch stays on the remote for review comments that come later.
 
 ## Settings written by setup
 
@@ -69,4 +64,4 @@ CI runs the first four. Conventions for skills and the script are in [.claude/CL
 
 ## License
 
-MIT. The flows `implement`, `audit`, `tweak-pr`, `wayfinder`, `to-spec` and `to-tickets`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).
+MIT. The flows `implement`, `audit` and `wayfinder`, and the practices `grilling`, `document-domain`, `document-decisions`, `diagnose-bugs`, `design-code`, `review-code`, `develop`, `write-pr`, `research` and `prototype`, are adapted from [Matt Pocock's MIT-licensed skills](https://github.com/mattpocock/skills), see [LICENSE](LICENSE).

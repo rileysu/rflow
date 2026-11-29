@@ -21,28 +21,14 @@ The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build an
 
 Anything worth keeping that falls outside the topic can become a Report. Offer one when it comes up, and publish it with `rflow:write-tickets` once the user agrees.
 
-## Closing the topic
-
-When the topic is itself a Report, close it once planning ends with a comment that links what was published.
-
-```sh
-"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve '<topic number>' '<comment file>'
-```
-
 ## Process
 
-1. Open the worktree.
+1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short topic title.
 
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open docs '<short topic title in letters, digits and spaces>'
-   ```
-
-   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
-
-2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. When the grill reaches a decision that needs a prototype, waits on work or a person outside this conversation, cannot close before the conversation ends, or reopens whether or what to build, call the Skill tool with `rflow:finish` and tell the user to type `/rflow:wayfinder <topic>`. Done when the user confirms a shared understanding.
+2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Plan builds toward an outcome the user has already settled, so when the grill shows the outcome itself is still undecided, tell the user the topic has no settled outcome for plan to build toward, call the Skill tool with `rflow:finish` and stop. Done when the user confirms a shared understanding.
 
 3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Manual work that only the user can do, before the code or after the merge, becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes, since a spec holds no human work. Done when the user approves the shape, tickets, Tasks and seams.
 
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.
+5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. When the topic is a Report, call the Skill tool with `rflow:resolve-ticket` for it, passing the published issues.

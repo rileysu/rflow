@@ -1,6 +1,6 @@
 ---
 name: investigate
-description: Diagnose a bug's cause in a docs worktree, then hand off to tickets and finish.
+description: Diagnose a bug's cause in a docs worktree, then ship the docs and publish the fix as one ticket or a spec with tickets.
 argument-hint: <bug report>
 disable-model-invocation: true
 ---
@@ -9,13 +9,13 @@ disable-model-invocation: true
 
 The bug report is `$ARGUMENTS`. Ask for one if it is empty.
 
-1. Open the worktree.
+## Definitions
 
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open docs '<short bug title in letters, digits and spaces>'
-   ```
+Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
 
-   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
+## Process
+
+1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short bug title.
 
 2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the bug. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. Done when the conversation holds all four.
    - the red loop command and its redacted output
@@ -25,4 +25,8 @@ The bug report is `$ARGUMENTS`. Ask for one if it is empty.
 
 3. Remove every `[DEBUG-...]` log and throwaway harness, leaving only domain doc changes in `git status`.
 
-4. Read `${CLAUDE_PLUGIN_ROOT}/references/handoff.md` and follow it.
+4. Shape the fix as one Implementation ticket when one fresh context can finish it, and as a spec otherwise, carrying the minimised repro, the confirmed hypothesis and the regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks and seams.
+
+5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
+
+6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. When the bug report is a Report, call the Skill tool with `rflow:resolve-ticket` for it, passing the published issues.

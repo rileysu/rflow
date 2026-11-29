@@ -15,13 +15,7 @@ This flow ships one issue as one pull request of code. Read `${CLAUDE_PLUGIN_ROO
 
 1. Read the issue and its sub-issues with `gh issue view '<number>'`, and state its title. When it ships no pull request of its own, stop and name the issue that ships it, or `/rflow:plan <map>` for a map labelled `type:map`. Done when the issue ships its own pull request.
 
-2. Open the worktree, with the issue's kind cut down to letters as the branch type.
-
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open '<kind>' '<issue title in letters, digits and spaces>'
-   ```
-
-   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
+2. Call the Skill tool with `rflow:start`, passing the issue's kind cut down to letters as the type and the issue title.
 
 3. Call the Skill tool with `rflow:develop` to build the work items on this worktree's branch. The work items are the ticket, or the spec's open tickets with the blocking edges between them and the spec as the source of their seams. Each work item carries the trailer `Ticket: #<number>`, and a spec's tickets also carry `Spec: #<number>`, so that `rflow:finish` resolves them. Done when `rflow:develop` reports every work item.
 

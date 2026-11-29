@@ -15,6 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 - Skills should strive to be less than 100 lines long.
 - Skills have one job to do and only that job. Never do things like specifying behaviour with other skills (unless that is the one job or using a practice), have multiple differing usages that could be split individual skills without repeating much.
+- Avoid references to other skills unless necessary.
 - Keep the "Bitter Lesson" in mind always in that describing a detailed process will eventually underperform a skill that outlines goals and uses context to derive a better outcome.
 - Keep a consistent style to other skills if they are available.
 - Provide concise context around the "why" to a skill so the agent can better accommodate ambiguity.

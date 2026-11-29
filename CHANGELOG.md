@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+
+- Flows open their worktree through the `start` practice, the inverse of `finish`, so `plan`, `implement`, `investigate`, `wayfinder`, `setup` and `resolve-ticket` share one copy of the open step and each stops when `rflow open` or `rflow status` fails.
+- `wayfinder` describes itself as deciding any question before anything is built, from one choice settled in a session to fog that takes many, with examples such as which library to adopt, whether an idea is worth building and what to migrate to.
+
+## 0.14.1
+
+- `investigate` closes the way `plan` does, and works again, since its last step read `references/handoff.md`, which 0.14.0 removed. After the diagnosis it shapes the fix as one Implementation ticket or a spec with the user, ships the docs with `finish`, publishes the issues with `write-tickets`, and resolves the bug report through `resolve-ticket` when it is a Report.
+
 ## 0.14.0
 
 - Manual work that only the user can do, such as creating a secret the code reads or a step after the merge, is a HITL Task with no parent, linked to the spec or Implementation ticket by a blocking edge, so a spec still holds only AFK Implementation tickets. `plan` publishes these Tasks beside the work, and the Task type now covers manual work that a pull request waits on. ADR 0003 records the decision.

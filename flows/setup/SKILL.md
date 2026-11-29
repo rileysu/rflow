@@ -14,13 +14,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/docs.md` and `${CLAUDE_PLUGIN_ROOT}/refer
 
 ## Process
 
-1. Open the worktree.
-
-   ```sh
-   "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" open chore 'rflow setup'
-   ```
-
-   Call EnterWorktree with `path` set to the printed path, and report the path. Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status`, which succeeds only inside the worktree. When either step fails, report the message and stop.
+1. Call the Skill tool with `rflow:start`, passing the type `chore` and the title `rflow setup`.
 
 2. Merge `${CLAUDE_SKILL_DIR}/settings.json` into the worktree's `.claude/settings.json` and `${CLAUDE_SKILL_DIR}/opencode.json` into its `opencode.json`, creating either file when it is missing. The first enables rflow in Claude Code, and the second enables it in OpenCode and loads the development guide into every OpenCode session. Done when each file holds every key and value of its template, keeps every other key it had, and holds each array entry from either side once.
 
