@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- The plugin description names the flows rflow has, being setup, audit, investigate, plan, implement and wayfinder, in place of the removed grill, review and tweak flows.
+
 ## 1.0.0
 
 rflow is one plugin for Claude Code and OpenCode 2.1 or later. One install delivers every flow, practice and agent, with no other plugin needed. Each flow runs in a worktree at `../.worktrees/<repo>-<branch>` and ends in a pull request on GitHub, the only tracker.
