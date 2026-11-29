@@ -1,6 +1,6 @@
 # rflow
 
-A plugin for Claude Code and OpenCode that runs work in worktree flows, with the same commands in both. One install delivers every flow and every practice the flows call. Each flow opens a worktree at `../.worktrees/<repo>-<branch>`, runs the work, and ends with `/rflow:finish`, which opens a pull request (GitHub) or merges locally (local markdown tracker), and removes the worktree.
+A plugin for Claude Code and OpenCode that runs work in worktree flows, with the same commands in both. One install delivers every flow and every practice the flows call. Each flow opens a worktree at `../.worktrees/<repo>-<branch>`, runs the work, and ends with `/rflow:finish`, which opens a pull request on GitHub and removes the worktree.
 
 ## Install
 
@@ -29,7 +29,7 @@ rflow supports OpenCode 2.1 or later and is tested against 2.1.4. On an older Op
 
 | Command | Branch | Does | You type |
 | --- | --- | --- | --- |
-| `/rflow:setup` | `chore/rflow-setup` | Merges `.claude/settings.json` and `opencode.json`, writes `models.json` and `docs/development.md`, adds the `## rflow` section to `CLAUDE.md`, and creates the labels | Nothing |
+| `/rflow:setup` | `chore/rflow-setup` | Merges `.claude/settings.json` and `opencode.json` (or `opencode.jsonc`), writes `models.json` and `docs/development.md`, adds the `## rflow` section to `AGENTS.md` when the repo has one and `CLAUDE.md` otherwise, and creates the labels | Nothing |
 | `/rflow:audit [scope]` | None, it runs in the current checkout | Sweeps a path, area, git ref or the hot spots for bugs, deepening opportunities and doc drift, and publishes the findings you pick as Report tickets | The numbers to publish, then `/rflow:investigate <number>` or `/rflow:plan <number>` for each Report |
 | `/rflow:investigate <bug>` | `docs/<bug>` | Diagnoses the cause down to a red loop, a minimised repro, a confirmed hypothesis and a regression test seam, records glossary terms and ADRs, and publishes the fix as one Implementation ticket or a spec with its tickets | Approval of the shape, tickets, Tasks and test seams |
 | `/rflow:plan <what to build \| file \| issue>` | `docs/<topic>` | Grills how to build work already decided, records glossary terms and ADRs, and publishes a spec with its Implementation tickets or one Implementation ticket, plus a HITL Task for manual work | Approval of the shape, tickets, Tasks and test seams |
@@ -46,7 +46,7 @@ Claude Code asks for approval each time a flow enters its worktree, because the 
 
 ## Settings written by setup
 
-`/rflow:setup` merges [flows/setup/settings.json](flows/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [flows/setup/opencode.json](flows/setup/opencode.json) into `opencode.json` by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too, and loads `docs/development.md` into every OpenCode session through `instructions`. It also sets `experimental.subagent_depth` to 2, since OpenCode lets a subagent start another one only above the default depth of 1, and `wayfinder` can start an agent that starts its own.
+`/rflow:setup` merges [flows/setup/settings.json](flows/setup/settings.json) into `.claude/settings.json`, keeping the keys already there and letting the template win where both set one. It registers the `rflow` marketplace, enables `rflow@rflow`, and sets `disableBundledSkills: true`. That turns off Claude Code's bundled skills for everyone who works in the repo, so they stop taking up context. It merges [flows/setup/opencode.json](flows/setup/opencode.json) into `opencode.jsonc` when the repo has one and `opencode.json` otherwise, by the same rule, adding rflow to `plugins` so the repo is ready for OpenCode too, and loads `docs/development.md` into every OpenCode session through `instructions`. It also sets `experimental.subagent_depth` to 2, since OpenCode lets a subagent start another one only above the default depth of 1, and `wayfinder` can start an agent that starts its own.
 
 Setup also copies [flows/setup/models.json](flows/setup/models.json) to `models.json` at the repo root. Each agent in `agents/` names a `tier`, being `fast`, `standard` or `deep`, and `models.json` names the model of each tier for Claude Code and for OpenCode. Edit it to change which model an agent runs on, such as an OpenCode provider other than OpenRouter. Without it, agents run on the session's model.
 

@@ -88,10 +88,16 @@ async function registeredCommands() {
   return { commands: new Map(commands.map((command) => [command.name, command])), prompts };
 }
 
+/** The skill directories in one section of the tree, leaving out files such as a Finder .DS_Store. */
+const skillNames = (section) =>
+  readdirSync(join(repoRoot, section), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
 /** Each rflow skill's name mapped to its SKILL.md path, from both sections of the tree. */
 const rflowSkillFiles = new Map(
   ["flows", "practices"].flatMap((section) =>
-    readdirSync(join(repoRoot, section)).map((name) => [name, join(repoRoot, section, name, "SKILL.md")]),
+    skillNames(section).map((name) => [name, join(repoRoot, section, name, "SKILL.md")]),
   ),
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
@@ -275,7 +281,7 @@ test("every agent names a tier that setup's models.json maps for both harnesses"
 test("the 10 copied practices register as autoinvoked rflow skills from practices/, with no slash command", async () => {
   const skills = await registeredSkills();
   const { commands } = await registeredCommands();
-  const adapted = readdirSync(join(repoRoot, "practices")).filter((name) =>
+  const adapted = skillNames("practices").filter((name) =>
     /^<!-- Adapted from mattpocock\/skills /m.test(readFileSync(join(repoRoot, "practices", name, "SKILL.md"), "utf8")),
   );
 

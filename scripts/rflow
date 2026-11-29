@@ -3,13 +3,14 @@
 #
 # A command follows these rules.
 # - It bundles the git and gh calls that have no decision between them. A step that is one gh
-#   call belongs in references/commands.md, which also lists these commands. Each step that takes
-#   judgement (a commit message, a conflict, a pull request body) stays with the agent and
-#   arrives here as an argument or a file.
+#   call goes to gh directly, as references/commands.md says. Each step that takes judgement (a
+#   commit message, a conflict, a pull request body) stays with the agent and arrives here as an
+#   argument, a file or a run again once the agent has settled it.
 # - It takes what varies as an argument, and names no flow, label or file of its own.
 # - Running it again after a crash or a fix reaches the same end state.
-# - Values the caller reuses go to stdout as key=value lines. Progress and errors go to
-#   stderr, and an error names what to do next.
+# - Values the caller reuses go to stdout as key=value lines, and a list command (graph,
+#   hotspots) prints one row per item after any key=value lines. Progress and errors go to stderr, and an error
+#   names what to do next.
 # - It refuses where work would be lost, and has no flag that forces it.
 #
 # Functions that print a value run inside $(...), where bash ignores set -e, so they fail through die.
@@ -29,15 +30,17 @@ help() {
   cat <<EOF
 rflow <command>, where values print to stdout as key=value lines and errors to stderr.
 
-  open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. Prints the status lines. <type> is ${TYPES// /|}.
+  open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. A branch that no worktree holds starts new instead when its local commits are all on the default branch or in a merged pull request and a merged pull request took its tip on origin, which is deleted. Prints the status lines. <type> is ${TYPES// /|}.
   open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
   status  In a worktree, prints worktree= branch= base= main_checkout= commits= uncommitted= and one ref= per Ticket or Spec commit trailer.
   ship [--title <title> --body-file <file>] [--no-pr]  In a worktree, pushes the branch, opens its pull request from the title and body when it has none, and waits for its checks. Prints pr=<url|none> and checks=<pass|none>. --no-pr only pushes.
-  close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin, on the branch of the worktree it runs in, or in a merged pull request.
-  frontier <issue>  Prints open=<count of open sub-issues>, then <number> <labels> <title>, tab separated, per open sub-issue that nothing blocks and nobody is assigned.
-  resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, then closes it.
+  close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin, on the branch of the worktree it runs in, or in a merged pull request. Prints worktree=<path> when it removed one, then removed=<branch>.
+  merge <branch> [--trailer <trailer>]...  In a worktree, merges the local branch with --no-ff and commits it with each trailer, such as 'Ticket: #12'. Prints commit=<sha>, or fails printing conflict=<path> per conflicted file, leaving the merge to settle and run again.
+  graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue.
+  claim <issue>  Assigns the issue to the gh user unless another login holds it, which it refuses. Prints claimed=<number>.
+  resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it.
   ticket [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>.
-  labels <label...>  Creates each label the repository lacks.
+  labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
   help  Prints this text.
 EOF
@@ -91,28 +94,27 @@ worktree_root() {
   echo "$top"
 }
 
-# <main> <worktree>: prints the state of a worktree, which `open` and `status` share.
+# <main> <base> <worktree>: prints the state of a worktree, which `open` and `status` share.
 describe() {
-  local main=$1 top=$2 branch base
+  local main=$1 base=$2 top=$3 branch
   branch=$(git -C "$top" branch --show-current)
   [ -n "$branch" ] || die "$top has a detached HEAD; check out its branch first"
-  base=$(base_branch "$main")
+
   echo "worktree=$top"
   echo "branch=$branch"
   echo "base=$base"
   echo "main_checkout=$main"
   echo "commits=$(git -C "$top" rev-list --count "$base..HEAD")"
   echo "uncommitted=$(git -C "$top" status --porcelain | wc -l | tr -d ' ')"
+
   # One ref line per ticket or spec the branch implemented, recorded as commit trailers.
   git -C "$top" log "$base..HEAD" --format='%(trailers:key=Ticket,key=Spec,valueonly)' | sed '/^$/d' | sort -u | sed 's/^/ref=/'
 }
 
-# <main>: fast-forwards the base branch from its upstream, so new branches start from current code.
+# <main> <base>: fast-forwards the base branch from its upstream, so new branches start from current code.
 sync_base() {
-  local base
-  base=$(base_branch "$1")
-  if git -C "$1" rev-parse --quiet --verify "$base@{upstream}" >/dev/null; then
-    git -C "$1" pull --quiet --ff-only >&2 || die "could not fast-forward $base in $1 from its upstream"
+  if git -C "$1" rev-parse --quiet --verify "$2@{upstream}" >/dev/null; then
+    git -C "$1" pull --quiet --ff-only >&2 || die "could not fast-forward $2 in $1 from its upstream"
   fi
 }
 
@@ -132,108 +134,197 @@ catch_up() {
   git branch --quiet --set-upstream-to="origin/$1" "$1"
 }
 
-# <main> <branch> <create> [from]: makes sure one rflow worktree holds <branch>, caught up with
+# <branch> <base> <found>: succeeds when <branch> exists locally or, when <found> is 0, on origin,
+# the local branch has no commit beyond <base> that a merged pull request lacks, and a merged pull
+# request took the origin branch's tip. Origin needs that proof, since a branch there with no
+# commits yet may be a teammate's that is about to get some.
+finished_branch() {
+  local branch=$1 base=$2 has_local=false
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    has_local=true
+    ! has_unshipped_commits "$branch" "refs/heads/$branch" "$base" || return 1
+  fi
+  if [ "$3" -eq 0 ]; then merged_tip "$branch" "refs/remotes/origin/$branch"; else $has_local; fi
+}
+
+# <main> <base> <branch> [start]: makes sure one rflow worktree holds <branch>, caught up with
 # origin, and prints its state. The branch comes from the worktree or local branch that already
-# holds it, else from origin, else, when <create> is true, new from <from> or the base. Runs in
-# the main checkout.
+# holds it, else from origin, else new from <start> when one is given. Runs in the main checkout.
+# ls-remote exits 2 only when origin answers without the branch, so an unreachable origin is
+# never read as a branch to start afresh, while a local branch resumes without it. With <start>,
+# a finished branch that no worktree holds is deleted and starts afresh, as when a flow runs
+# again under the same title after its pull request merged and left the branch on origin. The
+# delete carries a lease, so a teammate's push since the fetch keeps the branch on origin.
 ensure_worktree() {
-  local main=$1 branch=$2 create=$3 from=${4:-} held path remote=false
+  local main=$1 base=$2 branch=$3 start=${4:-} held path found=2 tip
   git worktree prune
   held=$(branch_worktree "$branch")
   path=${held:-$(worktree_path "$main" "$branch")}
+
   if [ -n "$held" ]; then
     [[ $held == "$(dirname "$main")/.worktrees/"* ]] ||
       die "$branch is checked out at $held, outside rflow's worktrees; remove that worktree first"
   else
     [ ! -e "$path" ] || die "$path already exists and no worktree of $branch owns it; move it away first"
   fi
-  if git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null; then
-    remote=true
+
+  if git remote get-url origin >/dev/null 2>&1; then
+    if git ls-remote --quiet --exit-code --heads origin "refs/heads/$branch" >/dev/null; then found=0; else found=$?; fi
   fi
+
+  if [ "$found" -eq 0 ]; then
+    git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch" ||
+      die "could not fetch $branch from origin; check the network and run this again"
+  fi
+
+  if [ -n "$start" ] && [ -z "$held" ] && { [ "$found" -eq 0 ] || [ "$found" -eq 2 ]; } &&
+    finished_branch "$branch" "$base" "$found"; then
+    if [ "$found" -eq 0 ]; then
+      tip=$(git rev-parse "refs/remotes/origin/$branch")
+      git push --quiet --force-with-lease="refs/heads/$branch:$tip" origin --delete "$branch" >&2 ||
+        die "could not delete the merged branch $branch on origin, as when someone pushed to it since or a branch rule protects it; run this again, or delete it with the Delete branch button on its merged pull request and then run this again"
+      echo "rflow: $branch was merged, so rflow deleted it on origin" >&2
+      found=2
+    fi
+    if git show-ref --verify --quiet "refs/heads/$branch"; then git branch --quiet -D "$branch"; fi
+    echo "rflow: $branch holds no unmerged work, so it starts afresh from $start" >&2
+  fi
+
   if git show-ref --verify --quiet "refs/heads/$branch"; then
-    ! $remote || catch_up "$branch" "$held"
+    [ "$found" -ne 0 ] || catch_up "$branch" "$held"
     [ -n "$held" ] || git worktree add --quiet "$path" "$branch" >&2
-  elif $remote; then
+  elif [ "$found" -eq 0 ]; then
     git worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
-  elif $create; then
-    git worktree add --quiet -b "$branch" "$path" "${from:-$(base_branch "$main")}" >&2
+  elif [ "$found" -ne 2 ]; then
+    die "could not reach origin to look for $branch; check the network and run this again"
+  elif [ -n "$start" ]; then
+    git worktree add --quiet -b "$branch" "$path" "$start" >&2
   else
     die "branch $branch exists neither locally nor on origin"
   fi
-  describe "$main" "$path"
+
+  describe "$main" "$base" "$path"
 }
 
 # [--base <branch>] <type> <title...>
 open_branch() {
-  local from='' type name main
+  local from='' type name main base
   if [ "$1" = --base ]; then
     [ $# -ge 4 ] || usage open
     from=$2
     shift 2
   fi
+
   type=$1
   shift
   [[ " $TYPES " == *" $type "* && $type != *" "* ]] || die "type '$type' is not one of ${TYPES// /|}"
+
   # A kebab-case slug of the title's first five words.
   name=$(printf '%s' "$*" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//' | cut -d- -f1-5)
   [ -n "$name" ] || die "the title '$*' has no letters or digits to name a branch with"
+
   main=$(main_checkout)
   cd "$main"
   [ -z "$from" ] || git show-ref --verify --quiet "refs/heads/$from" || die "base branch $from does not exist locally"
-  sync_base "$main"
-  ensure_worktree "$main" "$type/$name" true "$from"
+
+  base=$(base_branch "$main")
+  sync_base "$main" "$base"
+  ensure_worktree "$main" "$base" "$type/$name" "${from:-$base}"
 }
 
 # <number|url>: the pull request's own branch, so commits made in the worktree push to it.
 open_pr() {
-  local main pr number head base fork state
+  local main base pr number head target fork state
   main=$(main_checkout)
   cd "$main"
-  sync_base "$main"
+  base=$(base_branch "$main")
+  sync_base "$main" "$base"
+
   pr=$(gh pr view "$1" --json number,headRefName,baseRefName,isCrossRepository,state \
     --jq '"\(.number) \(.headRefName) \(.baseRefName) \(.isCrossRepository) \(.state)"')
-  read -r number head base fork state <<<"$pr"
+  read -r number head target fork state <<<"$pr"
+
   [ "$fork" = false ] || die "pull request #$number comes from a fork, whose branch rflow cannot push to; read it with gh pr diff $number"
   [ "$state" = OPEN ] || die "pull request #$number is $(echo "$state" | tr '[:upper:]' '[:lower:]'), so nothing would merge a change to it"
-  [ "$base" = "$(base_branch "$main")" ] || die "pull request #$number targets $base, not $(base_branch "$main"), and rflow works against the default branch"
-  ensure_worktree "$main" "$head" false
+  [ "$target" = "$base" ] || die "pull request #$number targets $target, not $base, and rflow works against the default branch"
+
+  ensure_worktree "$main" "$base" "$head"
 }
 
 status() {
-  local main top
+  local main top base
   main=$(main_checkout)
   top=$(worktree_root "$main")
-  describe "$main" "$top"
+  base=$(base_branch "$main")
+  describe "$main" "$base" "$top"
 }
 
-# <pull request url>: polls the checks until they finish and prints checks=pass or checks=none.
-# Right after a push, CI has not registered its runs yet, and gh reports "no checks" exactly as
-# it does for a repository without CI, so six polls pass before that answer is trusted. gh exits
-# 8 while a check is pending and 1 once one has failed.
+# How long ship waits: MAX_POLLS polls POLL_SECONDS apart, of which UNREPORTED_POLLS may report
+# no checks before that answer is trusted, and ERROR_POLLS failed gh calls in a row end the wait.
+MAX_POLLS=180 UNREPORTED_POLLS=6 ERROR_POLLS=3 POLL_SECONDS=${RFLOW_POLL_SECONDS:-10}
+
+# <pull request url> <commit>: polls the checks until they finish and prints pass or none. A poll
+# trusts the checks only once GitHub shows <commit> as the pull request's head, since until then
+# they are the previous commit's. Right after a push, CI has not registered its runs yet, and gh
+# reports "no checks" exactly as it does for a repository without CI, so UNREPORTED_POLLS polls
+# pass before that answer is trusted. A failed gh call counts as a poll and is tried again.
 await_checks() {
-  local out code polls=0 unreported=0
-  while [ "$polls" -lt 180 ]; do
-    code=0
-    out=$(gh pr checks "$1" 2>&1) || code=$?
-    case $code:$out in
-      0:*) echo "checks=pass"; return ;;
-      8:*) ;;
-      *"no checks reported"*)
-        unreported=$((unreported + 1))
-        if [ "$unreported" -eq 6 ]; then echo "checks=none"; return; fi ;;
-      *) echo "$out" >&2; die "checks did not pass on $1; fix them on this branch, commit, and run rflow ship again" ;;
-    esac
+  local url=$1 commit=$2 polls=0 unreported=0 errors=0 state out
+  while :; do
     polls=$((polls + 1))
-    sleep "${RFLOW_POLL_SECONDS:-10}"
+    if ! out=$(gh pr view "$url" --json headRefOid --jq .headRefOid 2>&1); then
+      state=error
+    elif [ "$out" != "$commit" ]; then
+      state=pending
+    elif ! out=$(gh pr checks "$url" --json bucket,name --jq '.[] | "\(.bucket)\t\(.name)"' 2>&1); then
+      if [[ $out == *"no checks reported"* ]]; then state=unreported; else state=error; fi
+    elif grep -qE '^(fail|cancel)' <<<"$out"; then
+      echo "$out" >&2
+      die "checks did not pass on $url; fix them on this branch, commit, and run rflow ship again"
+    elif grep -q '^pending' <<<"$out"; then
+      state=pending
+    else
+      echo pass
+      return
+    fi
+
+    if [ "$state" = error ]; then errors=$((errors + 1)); else errors=0; fi
+    if [ "$errors" -eq "$ERROR_POLLS" ]; then
+      echo "$out" >&2
+      die "gh could not read the checks on $url in $errors polls in a row; check gh auth status, then run rflow ship again"
+    fi
+
+    [ "$state" != unreported ] || unreported=$((unreported + 1))
+    if [ "$unreported" -eq "$UNREPORTED_POLLS" ]; then echo none; return; fi
+
+    [ "$polls" -lt "$MAX_POLLS" ] || break
+    sleep "$POLL_SECONDS"
   done
-  die "checks are still pending on $1 after $polls polls; run rflow ship again to keep waiting"
+  die "checks are still pending on $url after $polls polls; run rflow ship again to keep waiting"
+}
+
+# <branch> <base> <title> <body>: prints the url of the branch's open pull request from this
+# repository, opening one from the title and body when it has none.
+pull_request() {
+  local url
+  url=$(gh pr list --head "$1" --state open --json url,isCrossRepository \
+    --jq 'map(select(.isCrossRepository | not))[0].url // empty') ||
+    die "pushed $1, but could not list its pull requests"
+
+  if [ -z "$url" ]; then
+    [ -n "$3" ] && [ -n "$4" ] ||
+      die "pushed $1, which has no open pull request; open one with rflow ship --title '<title>' --body-file <file>"
+    url=$(gh pr create --base "$2" --head "$1" --title "$3" --body-file "$4") ||
+      die "pushed $1, but could not open its pull request"
+  fi
+  echo "$url"
 }
 
 # [--title <title> --body-file <file>] [--no-pr]: pushes the current worktree's branch, opens
 # its pull request when it has none, and waits for the checks. Each step is skipped when already
 # done, so running it again after a fix pushes the fix and waits again.
 ship() {
-  local title="" body="" pr=true main top branch base url
+  local title="" body="" pr=true main top branch base url=none checks=none
   while [ $# -gt 0 ]; do
     case $1 in
       --title) [ $# -ge 2 ] || usage ship; title=$2; shift 2 ;;
@@ -242,152 +333,269 @@ ship() {
       *) usage ship ;;
     esac
   done
+
   [ -z "$body" ] || [ -s "$body" ] || die "$body is missing or empty, so there is no pull request body to post"
+
   main=$(main_checkout)
   top=$(worktree_root "$main")
   branch=$(git branch --show-current)
   [ -n "$branch" ] || die "$top has a detached HEAD; check out its branch first"
   base=$(base_branch "$main")
   [ -z "$(git status --porcelain)" ] || die "$top has uncommitted changes; commit or discard them, then run rflow ship again"
+
   if [ "$(git rev-list --count "$base..HEAD")" -eq 0 ]; then
     echo "rflow: $branch has no commits beyond $base, so nothing was shipped" >&2
-    printf 'pr=none\nchecks=none\n'
-    return
+    pr=false
+  else
+    git remote get-url origin >/dev/null 2>&1 || die "this repository has no origin remote to ship $branch to"
+    git push --quiet -u origin "$branch" >&2 ||
+      die "could not push $branch; when origin has commits it lacks, merge origin/$branch into it and run rflow ship again"
   fi
-  git remote get-url origin >/dev/null 2>&1 || die "this repository has no origin remote to ship $branch to"
-  git push --quiet -u origin "$branch" >&2 ||
-    die "could not push $branch; when origin has commits it lacks, merge origin/$branch into it and run rflow ship again"
-  if ! $pr; then
-    printf 'pr=none\nchecks=none\n'
-    return
-  fi
-  url=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // empty') ||
-    die "pushed $branch, but could not list its pull requests"
-  if [ -z "$url" ]; then
-    if [ -z "$title" ] || [ -z "$body" ]; then
-      die "pushed $branch, which has no open pull request; open one with rflow ship --title '<title>' --body-file <file>"
-    fi
-    url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body") ||
-      die "pushed $branch, but could not open its pull request"
-  fi
+
+  if $pr; then url=$(pull_request "$branch" "$base" "$title" "$body"); fi
   echo "pr=$url"
-  await_checks "$url"
+  if $pr; then checks=$(await_checks "$url" "$(git rev-parse HEAD)"); fi
+  echo "checks=$checks"
+}
+
+# <branch> <tip>: succeeds when a merged pull request from this repository took <tip>, a ref of
+# <branch>. A failed gh call reads as no such pull request, which keeps the branch.
+merged_tip() {
+  local tips
+  tips=$(gh pr list --head "$1" --state merged --json headRefOid,isCrossRepository \
+    --jq '.[] | select(.isCrossRepository | not) | .headRefOid' 2>/dev/null) || tips=
+  grep -qxF "$(git rev-parse "$2")" <<<"$tips"
+}
+
+# <branch> <tip> <ref...>: succeeds when a commit of <tip>, a ref of <branch>, is on none of the
+# refs and no merged pull request from this repository took <tip>, as after a squash merge
+# deleted the upstream. The -- keeps git from reading a ref as a path when a file shares its name.
+has_unshipped_commits() {
+  local branch=$1 tip=$2 count
+  shift 2
+  count=$(git rev-list --count "$tip" --not "$@" --) || die "could not count the commits of $tip that $* lack"
+  [ "$count" -ne 0 ] || return 1
+  ! merged_tip "$branch" "$tip"
 }
 
 # <branch>: deletes the branch only when each of its commits is on the base branch, its upstream
 # or the branch of the worktree close runs in, as after a merge into an integration branch, or a
-# merged pull request took its tip, as after a squash merge deleted the upstream.
+# merged pull request took its tip.
 close_branch() {
-  local branch=$1 main base upstream here path
+  local branch=$1 main base upstream here path places
   here=$(git branch --show-current 2>/dev/null) || here=
   [ "$here" != "$branch" ] || here=
+
   main=$(main_checkout)
   cd "$main"
   git show-ref --verify --quiet "refs/heads/$branch" || die "branch $branch does not exist"
   base=$(base_branch "$main")
   upstream=$(git rev-parse --abbrev-ref --quiet "$branch@{upstream}" 2>/dev/null) || upstream=$base
-  if [ "$(git rev-list --count "$branch" --not "$base" "$upstream" ${here:+"$here"})" -ne 0 ] &&
-    ! gh pr list --head "$branch" --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null |
-      grep -qxF "$(git rev-parse "$branch")"; then
-    die "$branch has commits that are on neither $base, origin nor ${here:-the current branch}; kept its worktree and branch. Run rflow ship in its worktree first, or ask the user before discarding them"
+  [ "$here" != "$base" ] || here=
+
+  # Each ref the commits were looked for on, named once.
+  places=$base
+  [ "$upstream" = "$base" ] || places="$places, $upstream"
+  [ -z "$here" ] || places="$places, $here"
+
+  if has_unshipped_commits "$branch" "$branch" "$base" "$upstream" ${here:+"$here"}; then
+    die "$branch has commits that neither $places nor a merged pull request holds; kept its worktree and branch. Run rflow ship in its worktree first, or ask the user before discarding them"
   fi
+
   path=$(branch_worktree "$branch")
-  [ -z "$path" ] || git worktree remove "$path"
+  if [ -n "$path" ]; then
+    git worktree remove "$path"
+    echo "worktree=$path"
+  fi
+
   git branch --quiet -D "$branch"
-  echo "removed ${path:+$path and }branch $branch"
+  echo "removed=$branch"
+  echo "rflow: removed ${path:+$path and }branch $branch" >&2
 }
 
-# <parent>: --jq runs once per page and prints one tab-separated line per sub-issue, holding its
-# state, whether it is free (no open blocker and no assignee), number, labels and title. The pages
-# are read in full before counting, so a failed call never prints open=0.
-frontier() {
-  local children
-  [[ $1 =~ ^[0-9]+$ ]] || die "frontier takes an issue number, not '$1'"
-  children=$(gh api --paginate "repos/{owner}/{repo}/issues/$1/sub_issues" --jq '.[] |
-    [.state, (.issue_dependencies_summary.blocked_by == 0 and (.assignees | length) == 0), .number,
-      ([.labels[].name] | join(",")), .title] | @tsv')
-  awk -F '\t' '$1 == "open" { n++ } $1 == "open" && $2 == "true" { lines = lines $3 "\t" $4 "\t" $5 "\n" }
-    END { printf "open=%d\n%s", n, lines }' <<<"$children"
+# <branch> [--trailer <trailer>]...: merges into the current rflow worktree without committing,
+# so a conflict waits for the agent, and a run again with the merge settled commits it. A run
+# again once the branch is in HEAD prints HEAD. Strip cleanup drops git's "# Conflicts" comments.
+merge_branch() {
+  local branch=$1 commit=(git commit --quiet --no-edit --cleanup=strip) main top unmerged
+  shift
+  [[ $branch =~ ^[A-Za-z0-9._][A-Za-z0-9./_-]*$ ]] || die "merge takes a branch name of letters, digits and ./-_, not '$branch'"
+
+  while [ $# -gt 0 ]; do
+    [ "$1" = --trailer ] && [ $# -ge 2 ] || usage merge
+    [[ $2 =~ ^[A-Za-z][A-Za-z0-9-]*:\ [^[:cntrl:]]+$ ]] || die "a trailer reads as <Key>: <value> on one line, such as 'Ticket: #12', not '$2'"
+    commit+=(--trailer "$2")
+    shift 2
+  done
+
+  main=$(main_checkout)
+  top=$(worktree_root "$main")
+  git show-ref --verify --quiet "refs/heads/$branch" || die "branch $branch does not exist"
+
+  if ! git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+    if git merge-base --is-ancestor "$branch" HEAD; then
+      echo "commit=$(git rev-parse HEAD)"
+      return
+    fi
+    [ -z "$(git status --porcelain)" ] || die "$top has uncommitted changes; commit or discard them, then run rflow merge again"
+    git merge --quiet --no-ff --no-commit -- "$branch" >&2 || git rev-parse --quiet --verify MERGE_HEAD >/dev/null ||
+      die "git could not start merging $branch into $top; fix what it named, then run rflow merge again"
+  fi
+
+  [ "$(git rev-parse MERGE_HEAD)" = "$(git rev-parse "$branch")" ] ||
+    die "$top is merging another commit; finish or abort that merge first"
+
+  unmerged=$(git -c core.quotePath=false diff --name-only --diff-filter=U | sed 's/^/conflict=/')
+  if [ -n "$unmerged" ]; then
+    echo "$unmerged"
+    die "merging $branch left conflicts; settle each conflict= path, git add it, then run the same rflow merge again"
+  fi
+
+  "${commit[@]}" || die "could not commit the merge of $branch in $top; fix what git named, such as a failing hook, then run the same rflow merge again"
+  echo "commit=$(git rev-parse HEAD)"
 }
 
-# <reason> <issue> <file>: an already closed issue is refused, so a second run posts no second comment.
+# <path> <jq>: every page of a GitHub listing through the jq filter, read in full, so a search of
+# the result never stops the listing early.
+gh_list() {
+  gh api --paginate "$1" --jq "$2" || die "could not list $1; check gh auth status, then run this again"
+}
+
+# <parent>: one call lists the sub-issues, and one more per open sub-issue that GitHub counts as
+# blocked lists its blockers. Every read finishes before anything prints, so a failed call never
+# prints open=0.
+graph() {
+  local children number blocked rest blockers rows=""
+  issue_number graph "$1"
+  children=$(gh_list "repos/{owner}/{repo}/issues/$1/sub_issues?per_page=100" '.[] | select(.state == "open") |
+    "\(.number) \(.issue_dependencies_summary.blocked_by // 0) \(
+      [([.assignees[].login] | join(",")), ([.labels[].name] | join(",")), .title] | join("\t"))"')
+
+  # Space splits the first two fields, since tabs would merge an empty assignee list into the next.
+  while IFS=' ' read -r number blocked rest; do
+    [ -n "$number" ] || continue
+    blockers=
+    if [ "$blocked" -gt 0 ]; then
+      blockers=$(gh_list "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by?per_page=100" \
+        '.[] | select(.state == "open") | .number' | paste -sd , -)
+    fi
+    rows=$rows$number$'\t'$blockers$'\t'$rest$'\n'
+  done <<<"$children"
+
+  printf 'open=%d\n%s' "$(grep -c . <<<"$children")" "$rows"
+}
+
+# <issue>: assigns the issue to the gh user when nobody holds it, then reads it again, so of two
+# logins that assign at once each withdraws and refuses, and the issue is free for a later run.
+claim() {
+  local me holders
+  issue_number claim "$1"
+  me=$(gh api user --jq .login) || die "could not read the gh user; check gh auth status, then run rflow claim again"
+
+  holders=$(assignees "$1")
+  if [ -z "$holders" ]; then
+    gh issue edit "$1" --add-assignee @me >&2 || die "could not assign issue #$1; run rflow claim again"
+    holders=$(assignees "$1")
+    [ "$holders" = "$me" ] || gh issue edit "$1" --remove-assignee @me >&2 || true
+  fi
+
+  [ "$holders" = "$me" ] || die "issue #$1 is assigned to $holders, so another login holds it; leave it and pick another ticket"
+  echo "claimed=$1"
+}
+
+# <issue>: the issue's assignees' logins, comma separated.
+assignees() {
+  gh issue view "$1" --json assignees --jq '[.assignees[].login] | join(",")' ||
+    die "could not read issue $1; check that it exists and gh auth status, then run rflow claim again"
+}
+
+# <reason> <issue> <file>: an already closed issue is refused, and a comment that is already the
+# issue's last is not posted again, so a run again after a failure posts no second comment.
 resolve_issue() {
-  local reason=$1 issue=$2 file=$3 number state
+  local reason=$1 issue=$2 file=$3 view number state posted
   [ -s "$file" ] || die "$file is missing or empty, so there is no comment to post"
-  read -r number state <<<"$(gh issue view "$issue" --json number,state --jq '"\(.number) \(.state)"')"
+
+  view=$(B=$(cat "$file") gh issue view "$issue" --json number,state,comments \
+    --jq '"\(.number) \(.state) \((.comments[-1].body // "" | sub("\\s+$"; "")) == (env.B | sub("\\s+$"; "")))"') ||
+    die "could not read issue $issue; check that it exists and gh auth status, then run rflow resolve again"
+  read -r number state posted <<<"$view"
   [ "$state" = OPEN ] || die "issue #$number is already closed"
-  gh issue comment "$issue" --body-file "$file" >&2
+
+  [ "$posted" = true ] || gh issue comment "$issue" --body-file "$file" >&2
   gh issue close "$issue" --reason "$reason" >&2
 }
 
-# <value>: fails unless the value is an issue number, digits only.
+# <command> <value>: fails unless the value is an issue number, digits only, naming the command.
 issue_number() {
-  [[ $1 =~ ^[0-9]+$ ]] || die "ticket takes an issue number, not '$1'"
+  [[ $2 =~ ^[0-9]+$ ]] || die "$1 takes an issue number, not '$2'"
 }
 
 # [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>:
 # reuses the open issue with the same title, so a run again after a failure opens no second issue
-# and adds only the parent link and blockers still missing. The REST API names an issue by number
-# in the path and by database id in the body. Each listing is read in full before it is searched,
-# since a search that stops early would fail the listing under pipefail.
+# and adds only the parent link and blockers still missing. jq matches the title, which reaches it
+# through the environment untouched. The REST API names an issue by number in the path and by
+# database id in the body.
 ticket() {
-  local parent="" blockers="" title="" body="" labels=() found number id children existing blocker blocker_id
+  local parent="" title="" body="" blockers=() labels=() found number id children existing blocker blocker_id
   while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || usage ticket
     case $1 in
-      --parent) [ $# -ge 2 ] || usage ticket; issue_number "$2"; parent=$2; shift 2 ;;
-      --blocked-by) [ $# -ge 2 ] || usage ticket; issue_number "$2"; blockers="$blockers $2"; shift 2 ;;
-      --label) [ $# -ge 2 ] || usage ticket; labels+=(-f "labels[]=$2"); shift 2 ;;
-      --title) [ $# -ge 2 ] || usage ticket; title=$2; shift 2 ;;
-      --body-file) [ $# -ge 2 ] || usage ticket; body=$2; shift 2 ;;
+      --parent) issue_number ticket "$2"; parent=$2 ;;
+      --blocked-by) issue_number ticket "$2"; blockers+=("$2") ;;
+      --label) labels+=(-f "labels[]=$2") ;;
+      --title) title=$2 ;;
+      --body-file) body=$2 ;;
       *) usage ticket ;;
     esac
+    shift 2
   done
+
   [ -n "$title" ] && [ -n "$body" ] || usage ticket
   [ -s "$body" ] || die "$body is missing or empty, so there is no issue body to post"
   [[ $title != *$'\t'* && $title != *$'\n'* ]] || die "the title holds a tab or newline, which an issue title cannot"
-  found=$(gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" \
-    --jq '.[] | select(.pull_request == null) | [.number, .id, .title] | @tsv') ||
-    die "could not list the open issues"
-  read -r number id <<<"$(T=$title awk -F '\t' '$3 == ENVIRON["T"] && !done { print $1, $2; done = 1 }' <<<"$found")"
-  if [ -z "$number" ]; then
-    found=$(gh api --method POST "repos/{owner}/{repo}/issues" -f "title=$title" -F "body=@$body" --jq '"\(.number) \(.id)"') ||
-      die "could not open the issue"
-    read -r number id <<<"$found"
-  fi
-  if [ ${#labels[@]} -gt 0 ]; then
-    gh api --method POST "repos/{owner}/{repo}/issues/$number/labels" "${labels[@]}" >/dev/null ||
-      die "opened issue #$number, but could not label it; run rflow ticket again"
-  fi
+
+  found=$(T=$title gh_list "repos/{owner}/{repo}/issues?state=open&per_page=100" \
+    '.[] | select(.pull_request == null and .title == env.T) | "\(.number) \(.id)"')
+  [ -n "$found" ] || found=$(gh api --method POST "repos/{owner}/{repo}/issues" -f "title=$title" -F "body=@$body" \
+    --jq '"\(.number) \(.id)"') || die "could not open the issue; check gh auth status, then run rflow ticket again"
+  read -r number id <<<"$found"
+
+  [ ${#labels[@]} -eq 0 ] || gh api --method POST "repos/{owner}/{repo}/issues/$number/labels" "${labels[@]}" >/dev/null ||
+    die "opened issue #$number, but could not label it; run rflow ticket again"
+
   if [ -n "$parent" ]; then
-    children=$(gh api --paginate "repos/{owner}/{repo}/issues/$parent/sub_issues" --jq '.[].number') ||
-      die "could not list the sub-issues of #$parent"
-    if ! grep -qxF "$number" <<<"$children"; then
+    children=$(gh_list "repos/{owner}/{repo}/issues/$parent/sub_issues?per_page=100" '.[].number')
+    grep -qxF "$number" <<<"$children" ||
       gh api --method POST "repos/{owner}/{repo}/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
-        die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
-    fi
+      die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
   fi
-  if [ -n "$blockers" ]; then
-    existing=$(gh api --paginate "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by" --jq '.[].number') ||
-      die "could not list the blockers of #$number"
-    for blocker in $blockers; do
+
+  if [ ${#blockers[@]} -gt 0 ]; then
+    existing=$(gh_list "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by?per_page=100" '.[].number')
+    for blocker in "${blockers[@]}"; do
       ! grep -qxF "$blocker" <<<"$existing" || continue
       blocker_id=$(gh api "repos/{owner}/{repo}/issues/$blocker" --jq .id) || die "could not read issue #$blocker"
       gh api --method POST "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by" -F "issue_id=$blocker_id" >/dev/null ||
         die "opened issue #$number, but could not block it by #$blocker; run rflow ticket again"
     done
   fi
+
   echo "issue=$number"
 }
 
-# <label...>: prints "created <label>" per label made. Existing labels keep their colours and
-# descriptions, since gh refuses to create a label twice without --force.
+# <label...>: prints created=<label> per label made. GitHub matches label names ignoring case, and
+# existing labels keep their colours and descriptions, since gh refuses to create a label twice
+# without --force.
 ensure_labels() {
   local existing label
-  existing=$(gh label list --limit 1000 --json name --jq '.[].name')
+  existing=$(gh_list "repos/{owner}/{repo}/labels?per_page=100" '.[].name')
+
   for label; do
-    if ! grep -qxF -- "$label" <<<"$existing"; then
-      gh label create "$label" >&2
-      echo "created $label"
+    if ! grep -qixF -- "$label" <<<"$existing"; then
+      gh label create -- "$label" >&2 ||
+        die "could not create label $label; check gh auth status and that the gh user can edit this repository's labels, then run rflow labels again"
+      existing=$existing$'\n'$label
+      echo "created=$label"
     fi
   done
 }
@@ -398,6 +606,7 @@ hotspots() {
   [[ $1 =~ ^[1-9][0-9]*$ && $2 =~ ^[1-9][0-9]*$ ]] || usage hotspots
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git repository"
   git rev-parse --verify --quiet HEAD >/dev/null || die "no commits yet"
+
   git -c core.quotePath=false log -n "$1" --format= --name-only |
     awk -v tree=<(git -c core.quotePath=false ls-tree -r --name-only --full-tree HEAD) '
       BEGIN { while ((getline f < tree) > 0) live[f] }
@@ -408,13 +617,16 @@ hotspots() {
 
 cmd=${1:-}
 [ $# -eq 0 ] || shift
+
 case "$cmd ${1:-}" in
   "open pr") [ $# -eq 2 ] || usage "open pr"; open_pr "$2" ;;
   "open "*) [ $# -ge 2 ] || usage open; open_branch "$@" ;;
   "status "*) [ $# -eq 0 ] || usage status; status ;;
   "ship "*) ship "$@" ;;
   "close "*) [ $# -eq 1 ] || usage close; close_branch "$1" ;;
-  "frontier "*) [ $# -eq 1 ] || usage frontier; frontier "$1" ;;
+  "merge "*) [ $# -ge 1 ] || usage merge; merge_branch "$@" ;;
+  "graph "*) [ $# -eq 1 ] || usage graph; graph "$1" ;;
+  "claim "*) [ $# -eq 1 ] || usage claim; claim "$1" ;;
   "resolve --not-planned") [ $# -eq 3 ] || usage resolve; resolve_issue "not planned" "$2" "$3" ;;
   "resolve "*) [ $# -eq 2 ] || usage resolve; resolve_issue completed "$1" "$2" ;;
   "ticket "*) ticket "$@" ;;

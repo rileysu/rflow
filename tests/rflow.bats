@@ -2,6 +2,8 @@
 # shellcheck disable=SC2030,SC2031,SC2164 # bats runs each test in a subshell under set -e
 # Tests for scripts/rflow in throwaway repos, each with a bare remote and a fake gh.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   BATS_TEST_TMPDIR=$(cd "$BATS_TEST_TMPDIR" && pwd -P) # git prints real paths, and macOS links /var to /private/var
   export GIT_CONFIG_GLOBAL=$BATS_TEST_TMPDIR/gitconfig GIT_CONFIG_NOSYSTEM=1
@@ -11,14 +13,19 @@ setup() {
   WS=$BATS_TEST_TMPDIR/ws # parent of the main checkout; worktrees land in $WS/.worktrees
   new_repo "$WS"
   cd "$MAIN"
-  # Fake gh. Every call but a view is logged to gh-calls. `pr view` answers $GH_PR_JSON and
-  # `issue view` $GH_ISSUE_JSON through --jq. `pr list` answers $GH_MERGED_PRS_JSON for
-  # --state merged and $GH_OPEN_PRS_JSON otherwise, and `pr create` prints pull request 9's URL.
-  # `pr checks` takes its outcome from $GH_CHECKS, one word per call with the last repeating:
-  # none, pending, fail or pass. `api` routes by method and path. A POST to issues creates issue 21
-  # with database id 2100, and any other POST answers {}. A GET of sub_issues answers $GH_API_JSON,
-  # one JSON array per page, of open issues $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON,
-  # and of issues/<n> its database id <n>00. `label list` answers $GH_LABELS_JSON.
+  # Fake gh. Every call but a view is logged to gh-calls. `pr view` answers $GH_PR_JSON, or else
+  # HEAD as the head commit, and `issue view` $GH_ISSUE_JSON through --jq. `pr list` answers
+  # $GH_MERGED_PRS_JSON for --state merged and $GH_OPEN_PRS_JSON otherwise, and `pr create` prints
+  # pull request 9's URL. `pr checks` takes its bucket from $GH_CHECKS, one word per call with the
+  # last repeating: none (no checks reported), error (a failed call), or a bucket such as pending,
+  # fail, cancel, skipping or pass. The first $GH_STALE_VIEWS views answer the previous commit,
+  # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
+  # database id 2100, and any other POST answers {}. A GET of a page of 100 sub_issues answers
+  # $GH_API_JSON, one JSON array per page, of open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s
+  # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of
+  # issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
+  # `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view` answers
+  # $GH_EDITED_ISSUE_JSON when it is set.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -31,9 +38,17 @@ answer() { # <json> <args...>: the json through the --jq among the args
   done
   jq -r "$q" <<<"$json"
 }
+views=$BATS_TEST_TMPDIR/pr-views
+stale() { [ -n "${GH_STALE_VIEWS:-}" ] && [ "$(cat "$views" 2>/dev/null | wc -l)" -le "$GH_STALE_VIEWS" ]; }
 case "$1 $2" in
-  "pr view") answer "$GH_PR_JSON" "$@"; exit ;;
-  "issue view") answer "$GH_ISSUE_JSON" "$@"; exit ;;
+  "pr view")
+    echo >>"$views"
+    if stale; then head=previous; else head=$(git rev-parse HEAD); fi
+    answer "${GH_PR_JSON:-"{\"headRefOid\":\"$head\"}"}" "$@"; exit ;;
+  "issue view")
+    if grep -qs '^issue edit' "$BATS_TEST_TMPDIR/gh-calls"; then answer "${GH_EDITED_ISSUE_JSON:-$GH_ISSUE_JSON}" "$@"
+    else answer "$GH_ISSUE_JSON" "$@"; fi
+    exit ;;
 esac
 echo "$*" >>"$BATS_TEST_TMPDIR/gh-calls"
 case "$1 $2" in
@@ -47,25 +62,30 @@ case "$1 $2" in
     read -ra outcomes <<<"${GH_CHECKS:-pass}"
     n=$(grep -c '^pr checks' "$BATS_TEST_TMPDIR/gh-calls")
     [ "$n" -le "${#outcomes[@]}" ] || n=${#outcomes[@]}
-    case ${outcomes[n - 1]} in
+    bucket=${outcomes[n - 1]}
+    ! stale || bucket=fail
+    case $bucket in
       none) echo "no checks reported on the 'feat/x' branch" >&2; exit 1 ;;
-      pending) echo "test	pending"; exit 8 ;;
-      fail) echo "test	fail"; exit 1 ;;
-      *) echo "test	pass" ;;
+      error) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
+      *) answer "[{\"name\":\"test\",\"bucket\":\"$bucket\"}]" "$@" ;;
     esac ;;
+  "api user") answer "${GH_USER_JSON:-"{\"login\":\"me\"}"}" "$@" ;;
   "api "*)
     path=$(printf '%s\n' "$@" | grep '^repos/' || true)
     case " $* " in *" --method POST "*) method=POST ;; *) method=GET ;; esac
     case $method:$path in
       POST:*/issues) answer '{"number":21,"id":2100}' "$@" ;;
       POST:*) answer '{}' "$@" ;;
-      GET:*/sub_issues) answer "${GH_API_JSON:-[]}" "$@" ;;
-      GET:*/issues\?*) answer "${GH_OPEN_ISSUES_JSON:-[]}" "$@" ;;
-      GET:*/dependencies/blocked_by) answer "${GH_BLOCKERS_JSON:-[]}" "$@" ;;
+      GET:*/sub_issues\?per_page=100) answer "${GH_API_JSON:-[]}" "$@" ;;
+      GET:*/blocked_by\?per_page=100)
+        n=${path%/dependencies/*} && blockers=GH_BLOCKERS_${n##*/}
+        answer "${!blockers:-${GH_BLOCKERS_JSON:-[]}}" "$@" ;;
+      GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
+      GET:*/issues\?*per_page=100) answer "${GH_OPEN_ISSUES_JSON:-[]}" "$@" ;;
       GET:*/issues/*) answer "{\"id\":${path##*/}00}" "$@" ;;
       *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
     esac ;;
-  "label list") answer "${GH_LABELS_JSON:-[]}" "$@" ;;
+  "issue edit") [ -z "${GH_EDIT_FAILS:-}" ] || exit 1 ;;
   "issue comment" | "issue close" | "label create") ;;
   *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
 esac
@@ -151,8 +171,8 @@ shippable() {
 @test "bad arguments are refused with the usage of the command they name" {
   # shellcheck disable=SC2086 # word splitting of $args is the point
   for args in "open" "open feat" "open pr" "open pr 1 2" "status x" "ship --bogus" "ship --title" "ship --body-file" \
-    "close" "close a b" "frontier" "frontier 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" \
-    "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3"; do
+    "close" "close a b" "merge" "merge x --bogus" "merge x --trailer" "graph" "graph 1 2" "claim" "claim 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" \
+    "ticket" "ticket --title" "ticket --bogus x" "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3"; do
     run rflow $args
     [ "$status" -eq 1 ]
     has "usage:"
@@ -178,7 +198,8 @@ shippable() {
   run rflow help
   [ "$status" -eq 0 ]
   for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
-    "close <branch>" "frontier <issue>" "resolve [--not-planned] <issue> <file>" "labels <label...>" \
+    "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "resolve [--not-planned] <issue> <file>" \
+    "ticket [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
     "hotspots [commits] [count]" "help"; do
     has "  $line  "
   done
@@ -188,7 +209,7 @@ shippable() {
 @test "a command outside a repo fails" {
   mkdir "$BATS_TEST_TMPDIR/norepo"
   cd "$BATS_TEST_TMPDIR/norepo"
-  for args in "open feat x" "status" "ship" "close feat/x" "hotspots"; do
+  for args in "open feat x" "status" "ship" "close feat/x" "merge feat/x" "hotspots"; do
     # shellcheck disable=SC2086
     run rflow $args
     [ "$status" -eq 1 ]
@@ -320,6 +341,111 @@ shippable() {
   [ "$output" = "$(state feat/x)" ]
 }
 
+@test "open starts afresh from the base a branch that a merged pull request took and left on origin, deleting it there" {
+  wt=$(open_wt chore rflow setup)
+  commit "$wt" first.txt
+  git -C "$wt" push -q -u origin chore/rflow-setup
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\"}]"
+  rflow close chore/rflow-setup
+  remote_commit later.txt # the squash merge, and a commit after it
+  run --separate-stderr rflow open chore rflow setup
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state chore/rflow-setup)" ]
+  [[ $stderr == *"rflow: chore/rflow-setup was merged, so rflow deleted it on origin"* ]]
+  [[ $stderr == *"rflow: chore/rflow-setup holds no unmerged work, so it starts afresh from main"* ]]
+  [ -e "$wt/later.txt" ]
+  [ ! -e "$wt/first.txt" ]
+  not_on_origin chore/rflow-setup
+  run ! git -C "$wt" config --get branch.chore/rflow-setup.merge
+}
+
+@test "open starts afresh a local branch whose commits are all on the base and that no worktree holds" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git merge -q --ff-only feat/x
+  git worktree remove "$wt"
+  commit "$MAIN" later.txt
+  run --separate-stderr rflow open feat x
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state feat/x)" ]
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$(git rev-parse main)" ]
+  [[ $stderr != *"deleted it on origin"* ]]
+}
+
+@test "open resumes a branch on origin with no commits beyond the base and no merged pull request, as a teammate's new branch" {
+  git clone -q "$REMOTE" "$WS/other"
+  git -C "$WS/other" push -q origin HEAD:refs/heads/feat/x
+  run rflow open feat x
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state feat/x)" ]
+  on_origin feat/x
+}
+
+@test "open keeps a merged branch on origin that someone pushed to after open fetched it" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git -C "$wt" push -q -u origin feat/x
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\"}]"
+  git worktree remove "$wt"
+  git clone -q "$REMOTE" "$WS/other"
+  git -C "$WS/other" checkout -q feat/x
+  commit "$WS/other" moved.txt
+  # A git that pushes the other clone's commit just before the delete reaches origin.
+  mkdir "$BATS_TEST_TMPDIR/race"
+  printf '#!/usr/bin/env bash\ncase " $* " in *" --delete "*) %q -C %q push -q origin feat/x ;; esac\nexec %q "$@"\n' \
+    "$(command -v git)" "$WS/other" "$(command -v git)" >"$BATS_TEST_TMPDIR/race/git"
+  chmod +x "$BATS_TEST_TMPDIR/race/git"
+  PATH=$BATS_TEST_TMPDIR/race:$PATH run rflow open feat x
+  [ "$status" -eq 1 ]
+  has "could not delete the merged branch feat/x on origin"
+  [ "$(git -C "$REMOTE" rev-parse feat/x)" = "$(git -C "$WS/other" rev-parse HEAD)" ]
+  branch_exists feat/x
+}
+
+@test "open resumes a merged branch that a worktree still holds" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git -C "$wt" push -q -u origin feat/x
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\"}]"
+  run rflow open feat x
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state feat/x 1)" ]
+  on_origin feat/x
+}
+
+@test "open resumes a branch on origin with a commit its merged pull request lacks" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\"}]"
+  commit "$wt" after-merge.txt
+  git -C "$wt" push -q -u origin feat/x
+  git worktree remove "$wt"
+  git branch -q -D feat/x
+  run rflow open feat x
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state feat/x 2)" ]
+  on_origin feat/x
+}
+
+@test "open keeps a merged branch it cannot delete on origin, naming the push" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  git -C "$wt" push -q -u origin feat/x
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\"}]"
+  git worktree remove "$wt"
+  git -C "$REMOTE" config receive.denyDeletes true
+  run rflow open feat x
+  [ "$status" -eq 1 ]
+  has "could not delete the merged branch feat/x on origin"
+  branch_exists feat/x
+  on_origin feat/x
+}
+
 @test "open refuses a branch checked out outside rflow's worktrees" {
   git worktree add -q -b feat/x "$WS/elsewhere" HEAD
   run rflow open feat x
@@ -335,6 +461,26 @@ shippable() {
   has "already exists"
   [ -f "$WS/.worktrees/proj-feat-z/notes.txt" ]
   no_branch feat/z
+}
+
+@test "open refuses to start a branch afresh when origin cannot be reached" {
+  git branch -q --unset-upstream main # so open does not stop earlier at the pull
+  git remote set-url origin "$WS/unreachable.git"
+  run rflow open feat x
+  [ "$status" -eq 1 ]
+  has "could not reach origin to look for feat/x"
+  no_branch feat/x
+}
+
+@test "open resumes a local branch when origin cannot be reached, keeping its commits" {
+  wt=$(open_wt feat x)
+  commit "$wt" unpushed.txt
+  rm -rf "$wt"
+  git branch -q --unset-upstream main # so open does not stop earlier at the pull
+  git remote set-url origin "$WS/unreachable.git"
+  run --separate-stderr rflow open feat x
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(state feat/x 1)" ]
 }
 
 @test "open works without an origin remote" {
@@ -519,7 +665,7 @@ checks=pass" ]
   has "checks=pass"
   [ "$(git -C "$REMOTE" rev-parse feat/x)" = "$(git rev-parse HEAD)" ]
   [ "$(calls 'pr create')" -eq 0 ]
-  grep -qxF "pr checks https://github.com/o/r/pull/8" "$CALLS"
+  grep -qF "pr checks https://github.com/o/r/pull/8 " "$CALLS"
 }
 
 @test "ship pushes, then refuses a branch with no pull request and no title or body, naming the flags" {
@@ -623,9 +769,67 @@ checks=none" ]
   run rflow ship --title x --body-file "$BODY"
   [ "$status" -eq 1 ]
   has "pr=https://github.com/o/r/pull/9"
-  has "test	fail"
+  has "fail	test"
   has "run rflow ship again"
   lacks "checks="
+}
+
+@test "ship fails on a cancelled check and passes skipped ones" {
+  shippable
+  export GH_CHECKS="pending cancel"
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 1 ]
+  has "cancel	test"
+  lacks "checks="
+  rm "$CALLS"
+  export GH_CHECKS=skipping
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 0 ]
+  has "checks=pass"
+}
+
+@test "ship asks again when gh fails to read the checks, and stops naming gh after three failures in a row" {
+  shippable
+  export GH_CHECKS="error error pending error error pass"
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 0 ]
+  has "checks=pass"
+  [ "$(calls 'pr checks')" -eq 6 ]
+  rm "$CALLS"
+  export GH_CHECKS=error
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 1 ]
+  has "HTTP 502"
+  has "gh could not read the checks"
+  [ "$(calls 'pr checks')" -eq 3 ]
+}
+
+@test "ship stops naming gh when gh keeps failing to read the pull request's head" {
+  shippable
+  export GH_PR_JSON='not json'
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 1 ]
+  has "gh could not read the checks"
+  lacks "still pending"
+  [ "$(wc -l <"$BATS_TEST_TMPDIR/pr-views")" -eq 3 ]
+}
+
+@test "ship reads the checks only once the pull request shows the pushed commit" {
+  shippable
+  export GH_STALE_VIEWS=2
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 0 ]
+  has "checks=pass"
+  [ "$(calls 'pr checks')" -eq 1 ]
+  [ "$(wc -l <"$BATS_TEST_TMPDIR/pr-views")" -eq 3 ]
+}
+
+@test "ship skips a fork's pull request whose head shares the branch name" {
+  shippable
+  export GH_OPEN_PRS_JSON='[{"url":"https://github.com/o/r/pull/7","isCrossRepository":true},{"url":"https://github.com/o/r/pull/8","isCrossRepository":false}]'
+  run rflow ship
+  [ "$status" -eq 0 ]
+  has "pr=https://github.com/o/r/pull/8"
 }
 
 @test "ship stops waiting on checks that stay pending, naming the rerun" {
@@ -643,13 +847,14 @@ checks=none" ]
   commit "$wt" w.txt
   run rflow close feat/x
   [ "$status" -eq 1 ]
-  has "kept its worktree and branch"
+  has "feat/x has commits that neither main nor a merged pull request holds; kept its worktree and branch"
   has "rflow ship"
   [ -d "$wt" ]
   git -C "$wt" push -q -u origin feat/x
   commit "$wt" w2.txt
   run rflow close feat/x
   [ "$status" -eq 1 ]
+  has "neither main, origin/feat/x nor a merged pull request holds"
   git push -q origin --delete feat/x # as when a squash merge deletes the upstream
   run rflow close feat/x
   [ "$status" -eq 1 ]
@@ -672,11 +877,34 @@ checks=none" ]
   no_branch feat/x
 }
 
+@test "close keeps a fork's merged pull request from counting as the branch's" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  tip=$(git -C "$wt" rev-parse HEAD)
+  export GH_MERGED_PRS_JSON="[{\"headRefOid\":\"$tip\",\"isCrossRepository\":true}]"
+  run rflow close feat/x
+  [ "$status" -eq 1 ]
+  has "kept its worktree and branch"
+  branch_exists feat/x
+}
+
+@test "close keeps a branch with unshipped commits when a path in the main checkout shares its name" {
+  wt=$(open_wt feat x)
+  commit "$wt" w.txt
+  mkdir -p "$MAIN/feat/x"
+  run rflow close feat/x
+  [ "$status" -eq 1 ]
+  [ -d "$wt" ]
+  branch_exists feat/x
+}
+
 @test "close removes a branch with no commits" {
   wt=$(open_wt docs x)
-  run rflow close docs/x
+  run --separate-stderr rflow close docs/x
   [ "$status" -eq 0 ]
-  [ "$output" = "removed $wt and branch docs/x" ]
+  [ "$output" = "worktree=$wt
+removed=docs/x" ]
+  [ "$stderr" = "rflow: removed $wt and branch docs/x" ]
   [ ! -e "$wt" ]
   no_branch docs/x
   [ ! -e "$CALLS" ]
@@ -713,7 +941,7 @@ checks=none" ]
   git -C "$spec" merge -q --no-ff feat/x -m merge
   run rflow close feat/x
   [ "$status" -eq 1 ] # from the main checkout, main lacks the commit
-  has "nor main"
+  has "neither main nor a merged pull request holds"
   [ -d "$wt" ]
   cd "$spec"
   run rflow close feat/x
@@ -732,7 +960,7 @@ checks=none" ]
   cd "$other"
   run rflow close feat/x
   [ "$status" -eq 1 ]
-  has "nor feat/other"
+  has "neither main, feat/other nor a merged pull request holds"
   branch_exists feat/x
 }
 
@@ -762,6 +990,17 @@ checks=none" ]
   branch_exists feat/x
 }
 
+@test "close fails naming git when it cannot count the commits, as from a worktree on an unborn branch" {
+  open_wt feat x >/dev/null
+  wt=$(open_wt feat y)
+  git -C "$wt" checkout -q --orphan unborn
+  cd "$wt"
+  run rflow close feat/x
+  [ "$status" -eq 1 ]
+  has "could not count the commits of feat/x"
+  branch_exists feat/x
+}
+
 @test "close refuses a branch that does not exist" {
   run rflow close feat/none
   [ "$status" -eq 1 ]
@@ -775,49 +1014,228 @@ child() {
      assignees: [range($a) | {login: "u\(.)"}], labels: [$l[] | {name: .}]}' --args "${@:5}"
 }
 
-@test "frontier prints the open count, then each free child's number, labels and title in sub-issue order across pages" {
-  GH_API_JSON="[$(child 31 open 0 0 wayfinder:grilling),$(child 25 open 0 0 bug wayfinder:research)]
-[$(child 28 open 0 0)]"
-  export GH_API_JSON
-  run rflow frontier 22
+@test "graph prints the open count, then each open child's number, open blockers, assignees, labels and title in sub-issue order across pages" {
+  GH_API_JSON="[$(child 31 open 0 0 session:hitl),$(child 25 open 2 2 bug session:afk),$(child 23 closed 1 0)]
+[$(child 28 open 1 0)]"
+  export GH_API_JSON GH_BLOCKERS_25='[{"number":31,"state":"open"},{"number":19,"state":"closed"}]
+[{"number":40,"state":"open"}]' GH_BLOCKERS_28='[{"number":25,"state":"open"}]'
+  run rflow graph 22
   [ "$status" -eq 0 ]
   [ "$output" = "open=3
-31	wayfinder:grilling	Ticket 31
-25	bug,wayfinder:research	Ticket 25
-28		Ticket 28" ]
-  grep -q -- "--paginate" "$CALLS"
-  grep -q "repos/{owner}/{repo}/issues/22/sub_issues" "$CALLS"
+31			session:hitl	Ticket 31
+25	31,40	u0,u1	bug,session:afk	Ticket 25
+28	25			Ticket 28" ]
+  grep -qF -- "--paginate repos/{owner}/{repo}/issues/22/sub_issues?per_page=100" "$CALLS"
+  [ "$(grep -c "dependencies/blocked_by" "$CALLS")" -eq 2 ]
+  grep -qF -- "--paginate repos/{owner}/{repo}/issues/25/dependencies/blocked_by?per_page=100" "$CALLS"
 }
 
-@test "frontier leaves out closed, blocked and assigned children, still counting the open ones" {
-  GH_API_JSON="[$(child 23 closed 0 0),$(child 24 open 1 0),$(child 25 open 0 1),$(child 26 open 0 0 ready-for-agent)]"
-  export GH_API_JSON
-  run rflow frontier 22
+@test "graph prints a title's backslash as it is" {
+  export GH_API_JSON='[{"number":31,"state":"open","title":"Fix C:\\temp","assignees":[],"labels":[]}]'
+  run rflow graph 22
   [ "$status" -eq 0 ]
-  [ "$output" = "open=3
-26	ready-for-agent	Ticket 26" ]
+  [ "$output" = "open=1
+31				Fix C:\temp" ]
 }
 
-@test "frontier prints open=0 and no lines for a parent with no open children" {
+@test "graph counts a child without a dependencies summary as unblocked, reading no blockers" {
+  export GH_API_JSON='[{"number":31,"state":"open","title":"Ticket 31","assignees":[],"labels":[]}]'
+  run rflow graph 22
+  [ "$status" -eq 0 ]
+  [ "$output" = "open=1
+31				Ticket 31" ]
+  run ! grep -q "dependencies/blocked_by" "$CALLS"
+}
+
+@test "graph prints open=0 and no lines for a parent with no open children" {
   for json in "[$(child 23 closed 0 0)]" "[]"; do
     export GH_API_JSON=$json
-    run rflow frontier 22
+    run rflow graph 22
     [ "$status" -eq 0 ]
     [ "$output" = "open=0" ]
   done
 }
 
-@test "frontier prints no count when gh fails, so a failed call never reads as a finished parent" {
+@test "graph prints nothing when a sub-issue or blocker read fails, so a failed call never reads as a finished parent" {
   export GH_API_JSON='not json'
-  run rflow frontier 22
+  run rflow graph 22
   [ "$status" -ne 0 ]
   lacks "open="
+  GH_API_JSON="[$(child 24 open 1 0)]"
+  export GH_API_JSON GH_BLOCKERS_24='not json'
+  run rflow graph 22
+  [ "$status" -ne 0 ]
+  lacks "open="
+  has "could not list"
 }
 
-@test "frontier takes only an issue number" {
-  run rflow frontier '#22'
+@test "graph and claim take only an issue number" {
+  for command in graph claim; do
+    run rflow "$command" '#22'
+    [ "$status" -eq 1 ]
+    has "$command takes an issue number, not '#22'"
+  done
+  [ ! -e "$CALLS" ]
+}
+
+@test "claim assigns an unassigned issue to the gh user, reading it again, and prints its number" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim 12
+  [ "$status" -eq 0 ]
+  [ "$output" = "claimed=12" ]
+  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
+}
+
+@test "claim again on an issue the gh user holds succeeds without assigning it again" {
+  export GH_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim 12
+  [ "$status" -eq 0 ]
+  [ "$output" = "claimed=12" ]
+  [ "$(calls "issue edit")" -eq 0 ]
+}
+
+@test "claim refuses an issue another login holds, naming it, and leaves it alone" {
+  for json in '{"assignees":[{"login":"sam"}]}' '{"assignees":[{"login":"sam"},{"login":"me"}]}'; do
+    export GH_ISSUE_JSON=$json
+    run rflow claim 12
+    [ "$status" -eq 1 ]
+    has "issue #12 is assigned to sam"
+    lacks "claimed="
+  done
+  [ "$(calls "issue edit")" -eq 0 ]
+}
+
+@test "claim withdraws and refuses when another login assigned the issue at the same time" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"me"}]}'
+  run rflow claim 12
   [ "$status" -eq 1 ]
-  has "frontier takes an issue number"
+  has "issue #12 is assigned to sam,me"
+  lacks "claimed="
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+}
+
+@test "claim fails naming gh when it cannot read the gh user or assign the issue" {
+  export GH_USER_JSON='not json'
+  run rflow claim 12
+  [ "$status" -eq 1 ]
+  has "could not read the gh user"
+  unset GH_USER_JSON
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDIT_FAILS=1
+  run rflow claim 12
+  [ "$status" -eq 1 ]
+  has "could not assign issue #12"
+  lacks "claimed="
+}
+
+# A worktree on feat/x, entered, and a developer branch feat/y from it with one commit adding y.txt.
+mergeable() {
+  WT=$(open_wt feat x)
+  DEV=$(open_wt --base feat/x feat y)
+  commit "$DEV" y.txt
+  cd "$WT"
+}
+
+@test "merge commits the branch with --no-ff and each trailer, which status reads as refs" {
+  mergeable
+  run --separate-stderr rflow merge feat/y --trailer 'Ticket: #12' --trailer 'Spec: #3'
+  [ "$status" -eq 0 ]
+  [ "$output" = "commit=$(git rev-parse HEAD)" ]
+  [ "$(git log -1 --format=%P | wc -w | tr -d ' ')" -eq 2 ]
+  [ "$(git log -1 --format='%(trailers:key=Ticket,key=Spec,valueonly)' | sed '/^$/d')" = "#12
+#3" ]
+  run rflow status
+  has "ref=#12"
+  has "ref=#3"
+}
+
+@test "merge prints each conflicted path and fails, then commits once the conflicts are settled and it runs again" {
+  mergeable
+  echo other >y.txt && git add y.txt && git commit -qm other
+  run --separate-stderr rflow merge feat/y --trailer 'Ticket: #12'
+  [ "$status" -eq 1 ]
+  [ "$output" = "conflict=y.txt" ]
+  [[ $stderr == *"settle each conflict= path, git add it, then run the same rflow merge again"* ]]
+  git rev-parse --quiet --verify MERGE_HEAD
+  run rflow merge feat/y --trailer 'Ticket: #12'
+  [ "$status" -eq 1 ]
+  has "conflict=y.txt"
+  echo settled >y.txt && git add y.txt
+  run --separate-stderr rflow merge feat/y --trailer 'Ticket: #12'
+  [ "$status" -eq 0 ]
+  [ "$output" = "commit=$(git rev-parse HEAD)" ]
+  run git log -1 --format=%B
+  has "Ticket: #12"
+  lacks "Conflicts"
+}
+
+@test "merge prints a conflicted non-ASCII path unquoted" {
+  mergeable
+  commit "$DEV" é.txt
+  echo other >é.txt && git add é.txt && git commit -qm other
+  run --separate-stderr rflow merge feat/y
+  [ "$status" -eq 1 ]
+  [ "$output" = "conflict=é.txt" ]
+}
+
+@test "merge fails naming git when it cannot start the merge or commit it" {
+  mergeable
+  git -C "$MAIN" branch feat/u "$(echo u | git commit-tree "$(git mktree </dev/null)")"
+  run rflow merge feat/u
+  [ "$status" -eq 1 ]
+  has "git could not start merging feat/u"
+  hook=$(git rev-parse --git-path hooks)/pre-commit
+  printf '#!/bin/sh\nexit 1\n' >"$hook" && chmod +x "$hook"
+  run rflow merge feat/y
+  [ "$status" -eq 1 ]
+  has "could not commit the merge of feat/y"
+}
+
+@test "merge run again once the branch is in HEAD prints HEAD and makes no second commit" {
+  mergeable
+  rflow merge feat/y --trailer 'Ticket: #12' >/dev/null
+  head=$(git rev-parse HEAD)
+  run rflow merge feat/y --trailer 'Ticket: #12'
+  [ "$status" -eq 0 ]
+  [ "$output" = "commit=$head" ]
+  [ "$(git rev-parse HEAD)" = "$head" ]
+}
+
+@test "merge refuses uncommitted changes before merging, and a merge of another branch in progress" {
+  mergeable
+  echo wip >wip.txt
+  run rflow merge feat/y
+  [ "$status" -eq 1 ]
+  has "uncommitted changes"
+  run ! git rev-parse --quiet --verify MERGE_HEAD
+  rm wip.txt
+  commit "$DEV" z.txt
+  git merge -q --no-ff --no-commit feat/y
+  git -C "$MAIN" branch feat/z feat/y~1
+  run rflow merge feat/z
+  [ "$status" -eq 1 ]
+  has "is merging another commit"
+}
+
+@test "merge refuses a bad branch name or trailer before touching git, and runs only in an rflow worktree" {
+  mergeable
+  for branch in -x 'a b' 'x;y'; do
+    run rflow merge "$branch"
+    [ "$status" -eq 1 ]
+    has "merge takes a branch name"
+  done
+  for trailer in 'Ticket #12' 'Ticket:#12' $'Ticket: #12\nSpec: #3'; do
+    run rflow merge feat/y --trailer "$trailer"
+    [ "$status" -eq 1 ]
+    has "a trailer reads as"
+  done
+  run rflow merge feat/nope
+  [ "$status" -eq 1 ]
+  has "branch feat/nope does not exist"
+  cd "$MAIN"
+  run rflow merge feat/y
+  [ "$status" -eq 1 ]
+  has "is not an rflow worktree"
+  [ "$(git -C "$WT" rev-list --count main..feat/x)" -eq 0 ]
 }
 
 @test "resolve posts the file as a comment, then closes the issue as completed" {
@@ -846,6 +1264,29 @@ issue close 12 --reason completed" ]
   [ ! -e "$CALLS" ]
 }
 
+@test "resolve run again after a failed close posts no second comment" {
+  echo "Decided: yes." >"$BATS_TEST_TMPDIR/note.md"
+  export GH_ISSUE_JSON='{"number":12,"state":"OPEN","comments":[{"body":"Other."},{"body":"Decided: yes.\n"}]}'
+  run rflow resolve 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$CALLS")" = "issue close 12 --reason completed" ]
+  rm "$CALLS"
+  printf 'Decided: yes. \t\n' >"$BATS_TEST_TMPDIR/note.md" # trailing whitespace, which GitHub may trim
+  run rflow resolve 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$CALLS")" = "issue close 12 --reason completed" ]
+}
+
+@test "resolve fails naming the issue when gh cannot read it" {
+  echo "Decided: yes." >"$BATS_TEST_TMPDIR/note.md"
+  export GH_ISSUE_JSON='not json'
+  run rflow resolve 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 1 ]
+  has "could not read issue 12"
+  lacks "already closed"
+  [ ! -e "$CALLS" ]
+}
+
 @test "resolve refuses an issue that is already closed, so a second run posts no second comment" {
   echo "Decided: yes." >"$BATS_TEST_TMPDIR/note.md"
   export GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}'
@@ -856,13 +1297,35 @@ issue close 12 --reason completed" ]
 }
 
 @test "labels creates only the named labels the repo lacks" {
-  export GH_LABELS_JSON='[{"name":"bug","color":"ff0000"},{"name":"wayfinder:map"},{"name":"question"}]'
+  export GH_LABELS_JSON='[{"name":"Bug","color":"ff0000"},{"name":"wayfinder:map"},{"name":"question"}]'
   run rflow labels bug wayfinder:map wayfinder:task 'needs triage'
   [ "$status" -eq 0 ]
-  [ "$output" = "created wayfinder:task
-created needs triage" ]
-  [ "$(grep '^label create' "$CALLS")" = "label create wayfinder:task
-label create needs triage" ]
+  [ "$output" = "created=wayfinder:task
+created=needs triage" ]
+  [ "$(grep '^label create' "$CALLS")" = "label create -- wayfinder:task
+label create -- needs triage" ]
+  grep -qF "api --paginate repos/{owner}/{repo}/labels?per_page=100" "$CALLS"
+}
+
+@test "labels creates a name given twice in different cases once" {
+  run rflow labels Bug bug
+  [ "$status" -eq 0 ]
+  [ "$output" = "created=Bug" ]
+  [ "$(calls 'label create')" -eq 1 ]
+}
+
+@test "labels fails naming what to do next when gh cannot create a label" {
+  mkdir "$BATS_TEST_TMPDIR/no-create"
+  # shellcheck disable=SC2016 # the stub expands $1, $2 and $@ when it runs
+  printf '#!/usr/bin/env bash\n[ "$1 $2" != "label create" ] || { echo "HTTP 403: Resource not accessible" >&2; exit 1; }\nexec "%s" "$@"\n' \
+    "$BATS_TEST_TMPDIR/bin/gh" >"$BATS_TEST_TMPDIR/no-create/gh"
+  chmod +x "$BATS_TEST_TMPDIR/no-create/gh"
+  PATH=$BATS_TEST_TMPDIR/no-create:$PATH run rflow labels bug
+  [ "$status" -eq 1 ]
+  has "HTTP 403: Resource not accessible"
+  has "rflow: could not create label bug; check gh auth status"
+  has "run rflow labels again"
+  lacks "created="
 }
 
 @test "labels fails with gh's message in a repo with no GitHub remote" {
@@ -908,6 +1371,15 @@ label create needs triage" ]
   [ "$(grep -c "dependencies/blocked_by -F" "$CALLS")" -eq 1 ]
   grep -qF "issues/17/dependencies/blocked_by -F issue_id=2000" "$CALLS"
   grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
+}
+
+@test "ticket run again reuses the open issue whose title holds a backslash" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Escape a\\b"}]'
+  run rflow ticket --title 'Escape a\b' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=17" ]
+  run ! grep -qF -- "--method POST repos/{owner}/{repo}/issues -f" "$CALLS"
 }
 
 @test "ticket refuses a missing or empty body file and a title with a tab or newline before calling gh" {

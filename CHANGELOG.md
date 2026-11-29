@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0
+
+- `rflow close` prints `worktree=<path>` when it removed one and `removed=<branch>`, and `rflow labels` prints `created=<label>`, so every command keeps to key=value lines on stdout. `labels` matches existing names and names given twice ignoring case, as GitHub does, and reads every page of labels.
+- `rflow close` keeps a branch with unshipped commits when a path in the main checkout shares the branch's name, which it used to delete, and no longer counts a fork's merged pull request with the same head name. `rflow ship` skips such a fork's pull request too.
+- `rflow open` refuses to start a branch afresh when origin cannot be reached, in place of starting one from the base while origin may hold its commits, and still resumes a local branch then.
+- `rflow ship` reads the checks only once the pull request shows the pushed commit, tries a failed `gh` call again in place of reporting failed checks and stops naming `gh` after three failures in a row, and fails on a cancelled check, which it used to pass.
+- `rflow ticket` reuses the open issue whose title holds a backslash in place of opening a second one, and `rflow resolve` reports an issue it cannot read in place of calling it closed, and posts no second comment when a run again follows a failed close.
+- `rflow graph <issue>` replaces `rflow frontier`, printing `open=<n>` and then every open sub-issue with its open blockers, assignees, labels and title, so `implement` reads a spec's tickets and their blocking edges from it, and `wayfinder` takes the frontier from it as the tickets with no open blocker and no assignee. It counts a sub-issue without a dependencies summary as unblocked, reads blockers only for sub-issues GitHub counts as blocked, and reads sub-issues and blockers 100 to a page, as `rflow ticket` now does too.
+- `rflow claim <issue>` assigns an issue to the gh user, reads it again to catch another login assigning it at the same time, and refuses an issue another login holds. `resolve-ticket` claims through it.
+- `rflow merge <branch> [--trailer <trailer>]...` merges a branch into the current worktree with `--no-ff` and commits it with each trailer, or prints `conflict=<path>` per conflicted file and fails, leaving the merge for a run again once settled. The `integrator` agent merges through it, and its merge commits no longer keep git's `# Conflicts` comments.
+- The plugin's description no longer mentions a local merge, since every flow ends in a pull request.
+- `prototype` pushes its branch with `rflow ship --no-pr`.
+
 ## 0.15.0
 
 - Flows open their worktree through the `start` practice, the inverse of `finish`, so `plan`, `implement`, `investigate`, `wayfinder`, `setup` and `resolve-ticket` share one copy of the open step and each stops when `rflow open` or `rflow status` fails.

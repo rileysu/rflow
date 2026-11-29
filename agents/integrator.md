@@ -15,13 +15,19 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Goal
 
-Work inside the brief's worktree. Merge the brief's branch with `git merge --no-ff --no-commit`, settle any conflict so both sides keep their behaviour, then commit with `git commit --no-edit` and one `--trailer` per trailer the brief names, so git reads each one as a trailer. Run the full test suite and the checks that `docs/development.md` lists under Verifying a change, and fix what the merge broke. Then remove the developer's worktree and branch.
+Work inside the brief's worktree. Merge the brief's branch with one `--trailer` per trailer the brief names, and settle each conflict it prints so both sides keep their behaviour.
+
+```sh
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" merge '<developer branch>' --trailer '<trailer>'
+```
+
+Run the full test suite and the checks that `docs/development.md` lists under Verifying a change, and fix what the merge broke. Then remove the developer's worktree and branch.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" close '<developer branch>'
 ```
 
-You are done when the merge commit carries every trailer, the suite and checks pass, and `close` has removed the developer's worktree and branch.
+You are done when `merge` has printed `commit=`, the suite and checks pass, and `close` has removed the developer's worktree and branch.
 
 ## Report
 

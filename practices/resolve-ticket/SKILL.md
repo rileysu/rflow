@@ -17,10 +17,10 @@ A HITL ticket resolves only through the human speaking for themselves. Never ans
 
 ## Claim
 
-Assign the ticket before any work, so a concurrent session skips it. The assignee is the claim, and a ticket already assigned to someone else is left alone.
+Claim the ticket before any work, so a session under another gh login skips it. The assignee is the claim, so a ticket that `claim` refuses as another login's is left alone.
 
 ```sh
-gh issue edit '<number>' --add-assignee @me
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
 ```
 
 ## Resolution by type
