@@ -21,6 +21,10 @@ The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build an
 
 Anything worth keeping that falls outside the topic can become a Report. Offer one when it comes up, and publish it with `rflow:write-tickets` once the user agrees.
 
+## Resolving
+
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins.
+
 ## Process
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short topic title.
@@ -31,4 +35,4 @@ Anything worth keeping that falls outside the topic can become a Report. Offer o
 
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. When the topic is a Report, call the Skill tool with `rflow:resolve-ticket` for it, passing the published issues.
+5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.

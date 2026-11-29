@@ -35,6 +35,10 @@ Show every new ticket to the user with its title, type and session, and publish 
 
 When a later answer shows a closed decision was wrong, propose a new Grilling ticket that names it in Context. Once that ticket resolves, comment on the old ticket linking it and replace the old ticket's line in Decisions so far.
 
+## Resolving
+
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the map, from the moment work on it begins.
+
 ## Process
 
 1. Chart the map when the argument is an idea, or when `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" frontier '<map>'` prints `open=0` and the decisions so far do not reach the destination, and otherwise go to step 3. Call the Skill tool with `rflow:start`, passing the type `docs` and a short idea or map title. Then call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`. For an idea, settle the destination first, phrased as a question whose answer is a set of decisions, since it fixes the scope. Then grill breadth-first across the whole space, or across what stands between a map's decisions and its destination, for the next tickets and the fog. A question the grilling could settle on the spot becomes a ticket too, so that every decision lives in a ticket's resolution comment and charting settles only the destination, the tickets and the fog. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Done when the user agrees the destination, the tickets and the fog.
@@ -43,8 +47,8 @@ When a later answer shows a closed decision was wrong, propose a new Grilling ti
 
 3. Choose this session's tickets, being the named ticket alone, or else every AFK ticket that `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" frontier '<map>'` prints and the first HITL one in frontier order. A session takes at most one HITL ticket, since two HITL sessions on one map ask the user what the other already settled. Done when the chosen tickets are listed.
 
-4. Resolve each chosen ticket through the Skill tool with `rflow:resolve-ticket`. Start every AFK ticket's work in the background first, so the HITL ticket runs while it works, and finish each AFK ticket's Record in `rflow:resolve-ticket` once its report arrives. Done when every chosen ticket is closed, or left open as resolve-ticket says.
+4. Resolve each chosen ticket. Start every AFK ticket's work in the background first, so the HITL ticket runs while it works, and finish each AFK ticket's Record in `rflow:resolve-ticket` once its report arrives. Done when every chosen ticket is closed, or left open as resolve-ticket says.
 
-5. Update the map for each resolution. Add its line to Decisions so far, propose the fog it makes specifiable as tickets as in [Fog and scope](#fog-and-scope) and clear what graduates from Not yet specified, edit the open tickets its answer changes, and close those it makes pointless as not planned through `rflow:resolve-ticket`. Done when the map body reflects every resolution.
+5. Update the map for each resolution. Add its line to Decisions so far, propose the fog it makes specifiable as tickets as in [Fog and scope](#fog-and-scope) and clear what graduates from Not yet specified, edit the open tickets its answer changes, and close those it makes pointless as not planned. Done when the map body reflects every resolution.
 
-6. When the decisions so far may reach the destination, show the user the one-line answer, its next steps and the decisions behind each. A wrong answer misleads every plan built on it, so close only on the user's explicit agreement, and treat doubt about whether the question is answered as fog. Once they agree, close each open ticket on the map as not planned, then the map, through `rflow:resolve-ticket`. Done when the map is closed and you report its answer and next steps, or you report the frontier and `/rflow:wayfinder <map>`.
+6. When the decisions so far may reach the destination, show the user the one-line answer, its next steps and the decisions behind each. A wrong answer misleads every plan built on it, so close only on the user's explicit agreement, and treat doubt about whether the question is answered as fog. Once they agree, close each open ticket on the map as not planned, then the map. Done when the map is closed and you report its answer and next steps, or you report the frontier and `/rflow:wayfinder <map>`.

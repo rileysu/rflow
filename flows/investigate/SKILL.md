@@ -13,6 +13,10 @@ The bug report is `$ARGUMENTS`. Ask for one if it is empty.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
 
+## Resolving
+
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the bug report when it is a Report, from the moment work on it begins.
+
 ## Process
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short bug title.
@@ -29,4 +33,4 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. When the bug report is a Report, call the Skill tool with `rflow:resolve-ticket` for it, passing the published issues.
+6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.

@@ -1,6 +1,6 @@
 ---
 name: resolve-ticket
-description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket or a map. Use when such an issue needs resolving.
+description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket or a map. Use when work on such an issue begins, so that it is claimed, and again when it resolves or is decided not planned.
 ---
 
 # Resolve Ticket
@@ -41,7 +41,7 @@ A HITL session that records glossary terms or ADRs calls the Skill tool with `rf
 
 ## Record
 
-Write the resolution comment to a file outside the repo, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and add any new term or decision a session with no docs worktree surfaced.
+Write the resolution comment to a file outside the repo, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and an AFK session adds any new term or decision it surfaced, since only a HITL session records them in a docs worktree.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] '<number>' '<comment file>'

@@ -1,6 +1,6 @@
 # Tickets
 
-A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets.
+A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets. Use `rflow:resolve-ticket` when resolving any ticket that is not an Implementation ticket, or a map, from the moment work on it begins.
 
 # Types
 
