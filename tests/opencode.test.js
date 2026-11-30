@@ -444,21 +444,6 @@ test("the report template's Evidence section holds the file references and outpu
   assert.match(template, /## Evidence\n\n<the commands, output and file references already at hand>/);
 });
 
-test("the glossary's Bug definition names the evidence the audit gathers", () => {
-  const glossary = readFileSync(join(repoRoot, "docs/glossary.md"), "utf8");
-  const audit = readFileSync(join(repoRoot, "flows/audit/SKILL.md"), "utf8");
-  const glossaryBug = /\*\*Bug\*\*:\n([^\n]+)/.exec(glossary)?.[1];
-  const auditBug = /### Bug\n\n([^\n]+)/.exec(audit)?.[1];
-
-  assert.ok(glossaryBug, "the glossary has a Bug definition");
-  assert.ok(auditBug, "the audit has a Bug question");
-  for (const evidence of ["quote of the intent it breaks", "output of a command that already exists"]) {
-    assert.ok(glossaryBug.includes(evidence), `the glossary Bug names "${evidence}"`);
-    assert.ok(auditBug.includes(evidence), `the audit Bug names "${evidence}"`);
-  }
-  assert.doesNotMatch(glossaryBug, /red feedback loop/);
-});
-
 test("package.json and .claude-plugin/plugin.json agree on version", () => {
   assert.equal(readJson("package.json").version, readJson(".claude-plugin/plugin.json").version);
 });

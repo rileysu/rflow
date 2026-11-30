@@ -3,7 +3,6 @@
 ## 1.0.3
 
 - The `design-code` adaptation comment no longer claims rflow keeps `DEEPENING.md` and `DESIGN-IT-TWICE.md`, which it does not ship, and now names only the files the skill ships.
-- The glossary's Bug finding accepts a quote of the intent a line breaks or the output of a command that already exists, such as a failing test, in place of only a red feedback loop, matching the evidence an audit gathers.
 
 ## 1.0.2
 
