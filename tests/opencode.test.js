@@ -426,6 +426,18 @@ test("review-code starts each reviewer through OpenCode's subagent tool by a reg
   for (const [, id] of codeReview.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
 });
 
+test("audit step 2 starts one reviewer per question in the same turn and waits for every report", async () => {
+  const { ctx, skills, agents } = fakeContext();
+  await plugin.setup(ctx);
+  const audit = skills.find((skill) => skill.id === "rflow:audit").content;
+
+  assert.doesNotMatch(audit, /foreground agents/);
+  assert.match(audit, /Start one reviewer per question in the same turn/);
+  assert.match(audit, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
+  assert.match(audit, /every reviewer's report is in before step 3 begins/);
+  assert.ok(agents.has("rflow:reviewer"));
+});
+
 test("research starts each researcher through OpenCode's subagent tool by a registered agent id", async () => {
   const { ctx, skills, agents } = fakeContext();
   await plugin.setup(ctx);
