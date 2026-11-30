@@ -43,7 +43,7 @@ _Avoid_: Requirement source, requirements
 ## Finding categories
 
 **Bug**:
-A finding where behaviour differs from what the code, its tests or its docs intend, shown by a red feedback loop.
+A finding where behaviour differs from what the code, its tests or its docs intend, shown by a quote of the intent it breaks or the output of a command that already exists, such as a failing test.
 _Avoid_: Defect, error
 
 **Deepening opportunity**:

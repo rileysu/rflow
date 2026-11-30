@@ -2,12 +2,8 @@
 
 ## 1.0.3
 
-- The README's opening description notes the audit runs in the current checkout, so it no longer implies every flow opens a worktree and matches the flows table row for the audit.
-- The write-tickets Body rule carves a Report's Evidence section out of the "names behaviour and decisions rather than file paths or code" rule, so a published Report keeps its file and line evidence.
-- The audit's Design question asks `design-code`'s five suspect questions and deletion test rather than restating them, so the deepening-opportunity vocabulary lives in one place.
-- The audit's last step names the flow a report's label routes to by pointing at the Reports section of `tickets.md`, instead of restating the `investigate` and `plan` commands, so the routing lives in one place.
-- `review-code` and `audit` brief their reviewers from one shared `references/reviewer-dispatch.md` instead of `audit` reaching into `review-code`'s private templates, so reviewer dispatch is one module both cite.
 - The `design-code` adaptation comment no longer claims rflow keeps `DEEPENING.md` and `DESIGN-IT-TWICE.md`, which it does not ship, and now names only the files the skill ships.
+- The glossary's Bug finding accepts a quote of the intent a line breaks or the output of a command that already exists, such as a failing test, in place of only a red feedback loop, matching the evidence an audit gathers.
 
 ## 1.0.2
 
