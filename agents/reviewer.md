@@ -18,10 +18,14 @@ Severity falls into these categories and definitions:
 - High - A problem that causes noticeable functional issues or degraded behaviour without being a blocker. It also includes design whose fix needs large interface changes, or that noticeably slows every later change made on top of it, by agents or people.
 - Low - A problem whose fix stays inside one module and costs the same now as later, such as a local name or a small duplication.
 
+## Fix
+
+Give a finding a `Fix` naming one change only when exactly one obvious change resolves it and that change stays inside the files the branch changed, since such a change needs no one's judgement. Every other finding has no `Fix`.
+
 ## Goal
 
 Find the scope in the brief, then read all of it yourself, starting from `git diff` over its bounds, the files it lists or the commands it gives, and following it into the code it touches. Answer the question as the brief defines it and give each finding a severity. You are done when each change or file in the scope has been checked against the question.
 
 ## Report
 
-Return the report in the shape the brief asks for. When the brief names no shape, return at most 10 findings, ranked by severity, in under 400 words. Each finding names its file and line, quotes the evidence, and names its severity. When the scope passes the question, say so in one sentence.
+Return the report in the shape the brief asks for. When the brief names no shape, return at most 10 findings, ranked by severity, in under 400 words. Each finding names its file and line, quotes the evidence, names its severity, and names its `Fix` when it has one. When the scope passes the question, say so in one sentence.

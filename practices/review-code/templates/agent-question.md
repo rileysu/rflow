@@ -23,6 +23,7 @@
    - Severity: Blocker | High | Low
    - Evidence: <file>:<line>, <quoted code>
    - Sources: <the guideline, spec line or file the finding rests on>
+   - Fix: <the one change that resolves it, only when the reviewer's definition gives the finding a `Fix`, and otherwise leave this line out>
 ```
 
 ## Misc

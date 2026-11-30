@@ -5,7 +5,7 @@ argument-hint: <ticket or spec issue number or URL>
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/implement/SKILL.md and skills/engineering/implement-spec/SKILL.md at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow merges the two into one flow, adds the worktree, builds through rflow:develop, which opens each parallel developer's worktree with rflow open and merges it back, in place of implementer subagents with `isolation: worktree` and a merger subagent, drops the exploration subagent, adds the commit and merge trailers and a bounded review loop in place of the single review, and rflow:finish takes over the pull request and resolving the tickets. -->
+<!-- Adapted from mattpocock/skills skills/engineering/implement/SKILL.md and skills/engineering/implement-spec/SKILL.md at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow merges the two into one flow, adds the worktree, builds through rflow:develop, which opens each parallel developer's worktree with rflow open and merges it back, in place of implementer subagents with `isolation: worktree` and a merger subagent, drops the exploration subagent, adds the commit and merge trailers and a bounded review loop, which also fixes fixable findings and asks the user which leftover findings to fix, in place of the single review, and rflow:finish takes over the pull request and resolving the tickets. -->
 
 # Implement
 
@@ -19,6 +19,8 @@ This flow ships one issue as one pull request of code. Read `${CLAUDE_PLUGIN_ROO
 
 3. Call the Skill tool with `rflow:develop` to build the work items on this worktree's branch. The work items are the ticket, or the spec's open tickets that `graph` printed, with their open blockers as the blocking edges between them and the spec as the source of their seams. Each work item carries the trailer `Ticket: #<number>`, and a spec's tickets also carry `Spec: #<number>`, so that `rflow:finish` resolves them. Done when `rflow:develop` reports every work item.
 
-4. Call the Skill tool with `rflow:review-code` to review this worktree's branch since the `base` branch that `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status` prints, against the issue and its tickets. A hard violation of a documented standard, or a spec line the branch misses, blocks. Give each round's blocking findings to one subagent working in this worktree to fix and commit, then review again. Done when nothing blocks, or when three rounds still block and you have shown the user those findings and asked how to proceed.
+4. Call the Skill tool with `rflow:review-code` to review this worktree's branch since the `base` branch that `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" status` prints, against the issue and its tickets. A finding blocks when it is a hard violation of a documented standard, a spec line the branch misses, rated Blocker, or picked by the user in step 5. A finding that does not block and has a `Fix` is fixable. Give each round's blocking and fixable findings to one subagent working in this worktree to fix and commit, then review again. The subagent skips any `Fix` that would undo a spec line, and a finding it skipped no longer counts as fixable. Done when a review leaves nothing that blocks or is fixable, or after three rounds.
 
-5. Call the Skill tool with `rflow:finish` to ship the branch.
+5. Before shipping, show the user each finding the rounds fixed on one line. Then number each finding the latest review left unfixed, marking those that still block, and ask which numbers to fix. Take the picked findings back to step 4 for the rounds that remain, or for one round beyond three when none remain. After that round, show the lists without asking. Done when nothing is left unfixed, the user picks no numbers, or you have shown the lists after the round beyond three.
+
+6. Call the Skill tool with `rflow:finish` to ship the branch.
