@@ -253,7 +253,7 @@ const practiceCopies = [
   { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
   { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
   { name: "design-code", files: ["SKILL.md", "mocking.md", "tests.md"] },
-  { name: "review-code", files: ["SKILL.md", "templates/agent-question.md"] },
+  { name: "review-code", files: ["SKILL.md"] },
   { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
   { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
   { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
@@ -262,6 +262,27 @@ const practiceCopies = [
 
 // The plugin rewrites only SKILL.md, so a supporting file reaches OpenCode as written.
 const leftoverText = /\$\{CLAUDE_|\$ARGUMENTS|EnterWorktree|ExitWorktree|isolation: "worktree"|Agent call|mattpocock-skills|setup-matt-pocock-skills/;
+
+test("review-code and audit both cite the shared reviewer dispatch reference", async () => {
+  const skills = await registeredSkills();
+  const reference = join(repoRoot, "references", "reviewer-dispatch.md");
+
+  assert.ok(existsSync(reference));
+  for (const name of ["review-code", "audit"]) {
+    assert.ok(skills.get(`rflow:${name}`).content.includes(reference), name);
+  }
+});
+
+test("no skill reaches another skill's private templates directory", () => {
+  // Read the raw SKILL.md files, where `${CLAUDE_PLUGIN_ROOT}` is still literal,
+  // since the registered content has already had it rewritten to an absolute path.
+  const privateTemplate = /\$\{CLAUDE_PLUGIN_ROOT\}\/practices\/([^`/]+)\/templates\//;
+
+  for (const [name, file] of rflowSkillFiles) {
+    const match = privateTemplate.exec(readFileSync(file, "utf8"));
+    if (match) assert.notEqual(match[1], name, `${name} reaches ${match[1]}'s private templates`);
+  }
+});
 
 test("references are free of Claude-only text and Pocock ids", () => {
   for (const name of readdirSync(join(repoRoot, "references"))) {
@@ -306,6 +327,48 @@ test("every file of the copied practices is free of Claude-only text and Pocock 
         : readFileSync(join(repoRoot, "practices", name, file), "utf8");
       assert.doesNotMatch(text, leftoverText, `${name}/${file}`);
     }
+  }
+});
+
+test("design-code holds the suspect questions and the deletion test, and the audit's Design question points there", async () => {
+  const skills = await registeredSkills();
+  const designCode = skills.get("rflow:design-code").content;
+  const audit = skills.get("rflow:audit").content;
+
+  for (const question of [
+    "Where does understanding one concept require bouncing between many small modules?",
+    "Where is a module's interface nearly as complex as its implementation?",
+    "Where have pure functions been extracted for testability while the bugs hide in how they are called?",
+    "Where do tightly coupled modules leak across their seams?",
+    "Which parts are untested, or hard to test through their current interface?",
+  ]) {
+    assert.ok(designCode.includes(question), `design-code holds no suspect question: ${question}`);
+  }
+  assert.match(designCode, /deletion test/);
+
+  assert.match(audit, /practices\/design-code\/SKILL\.md/);
+  for (const question of [
+    "Where does understanding one concept require bouncing between many small modules?",
+    "Where is a module's interface nearly as complex as its implementation?",
+    "Where have pure functions been extracted for testability while the bugs hide in how they are called?",
+    "Where do tightly coupled modules leak across their seams?",
+    "Which parts are untested, or hard to test through their current interface?",
+  ]) {
+    assert.ok(!audit.includes(question), `audit restates a suspect question: ${question}`);
+  }
+});
+
+test("the design-code adaptation comment names the files it ships and no others", () => {
+  const { files } = practiceCopies.find(({ name }) => name === "design-code");
+  const skill = readFileSync(join(repoRoot, "practices", "design-code", "SKILL.md"), "utf8");
+  const comment = /^<!-- Adapted from .* -->$/m.exec(skill)?.[0];
+  assert.ok(comment, "design-code SKILL.md opens with an adaptation comment");
+
+  // The comment must not claim files the skill does not ship.
+  assert.doesNotMatch(comment, /DEEPENING\.md|DESIGN-IT-TWICE\.md/);
+  // Every supporting file the skill ships is named in the comment.
+  for (const file of files) {
+    if (file !== "SKILL.md") assert.ok(comment.includes(file), `comment names ${file}`);
   }
 });
 
@@ -354,6 +417,33 @@ test("a ctx without command.transform registers the skills and skips the command
     assert.equal(call.arguments.length, 1);
     assert.doesNotMatch(String(call.arguments[0]), /\n/);
   }
+});
+
+test(".claude/CLAUDE.md names no ADR that docs/adr/ does not hold", () => {
+  const claudeMd = readFileSync(join(repoRoot, ".claude/CLAUDE.md"), "utf8");
+
+  for (const [, name] of claudeMd.matchAll(/docs\/adr\/([\w.-]+)/g)) {
+    assert.ok(existsSync(join(repoRoot, "docs/adr", name)), `.claude/CLAUDE.md names missing docs/adr/${name}`);
+  }
+});
+
+test("write-tickets carves a Report's Evidence section out of the no-file-paths Body rule", async () => {
+  const skills = await registeredSkills();
+  const writeTickets = skills.get("rflow:write-tickets").content;
+
+  // The Body rule names behaviour and decisions rather than file paths or code,
+  // yet a Report's Evidence section keeps the file and line evidence at hand.
+  assert.match(writeTickets, /names behaviour and decisions rather than file paths or code/);
+  assert.match(writeTickets, /Report's Evidence section[^.]*keeps[^.]*file[^.]*evidence/);
+});
+
+test("the report template's Evidence section holds the file references and output at hand", () => {
+  const template = readFileSync(
+    join(repoRoot, "practices", "write-tickets", "templates", "report.md"),
+    "utf8",
+  );
+
+  assert.match(template, /## Evidence\n\n<the commands, output and file references already at hand>/);
 });
 
 test("package.json and .claude-plugin/plugin.json agree on version", () => {
@@ -424,6 +514,28 @@ test("review-code starts each reviewer through OpenCode's subagent tool by a reg
   assert.match(codeReview, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
   assert.doesNotMatch(codeReview, /subagent_type/);
   for (const [, id] of codeReview.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
+});
+
+test("audit step 2 starts one reviewer per question in the same turn and waits for every report", async () => {
+  const { ctx, skills, agents } = fakeContext();
+  await plugin.setup(ctx);
+  const audit = skills.find((skill) => skill.id === "rflow:audit").content;
+
+  assert.doesNotMatch(audit, /foreground agents/);
+  assert.match(audit, /Start one reviewer per question in the same turn/);
+  assert.match(audit, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
+  assert.match(audit, /every reviewer's report is in before step 3 begins/);
+  assert.ok(agents.has("rflow:reviewer"));
+});
+
+test("audit step 6 points to the tickets.md Reports routing instead of restating it", async () => {
+  const { ctx, skills } = fakeContext();
+  await plugin.setup(ctx);
+  const audit = skills.find((skill) => skill.id === "rflow:audit").content;
+
+  assert.match(audit, /the Reports section of `tickets\.md`/);
+  assert.doesNotMatch(audit, /\/rflow:investigate/);
+  assert.doesNotMatch(audit, /\/rflow:plan/);
 });
 
 test("research starts each researcher through OpenCode's subagent tool by a registered agent id", async () => {

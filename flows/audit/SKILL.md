@@ -31,12 +31,7 @@ A bug is behaviour that differs from what the tests, docs, types or callers inte
 
 ### Design
 
-A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module, judged by `${CLAUDE_PLUGIN_ROOT}/practices/design-code/SKILL.md`. These questions find suspects.
-- Where does understanding one concept require bouncing between many small modules?
-- Where is a module's interface nearly as complex as its implementation?
-- Where have pure functions been extracted for testability while the bugs hide in how they are called?
-- Where do tightly coupled modules leak across their seams?
-- Which parts are untested, or hard to test through their current interface?
+A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module, judged by `${CLAUDE_PLUGIN_ROOT}/practices/design-code/SKILL.md`. Ask that skill's suspect questions, and judge each suspect with its deletion test.
 
 The evidence names the module, its interface and the seam, and the deletion test result, being whether deleting the module would scatter its complexity across its callers.
 
@@ -48,7 +43,7 @@ Doc drift is a doc that contradicts the code or another doc, or holds a fact `${
 
 1. Resolve the scope to its files. Done when the chat lists them.
 
-2. Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it, and a brief following `${CLAUDE_PLUGIN_ROOT}/practices/review-code/templates/agent-question.md`, with the scope's files under Scope and its section under Questions as the question and guidelines. Done when every reviewer's report is in.
+2. Start one reviewer per question in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it, and a brief following `${CLAUDE_PLUGIN_ROOT}/references/reviewer-dispatch.md`, with the scope's files under Scope and its section under Questions as the question and guidelines. Done when every reviewer's report is in before step 3 begins.
 
 3. Match each finding by concept, beyond its wording, against the repo's open issues and its issues closed as not planned. Done when each finding has its matching issue number or none.
 
@@ -56,4 +51,4 @@ Doc drift is a doc that contradicts the code or another doc, or holds a fact `${
 
 5. Call the Skill tool with `rflow:write-tickets` to publish each pick as its own Report, labelled `report:bug` for a bug and `report:request` otherwise, with the finding's evidence and found during an audit of the scope. Done when each pick has printed its issue number.
 
-6. Report each issue's number and title beside the command its label routes to, `/rflow:investigate <number>` or `/rflow:plan <number>`.
+6. Report each issue's number and title, and name the flow its label routes to as the Reports section of `tickets.md` describes.

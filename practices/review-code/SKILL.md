@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Routing
 
-Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. Each reviewer reads the entire scope itself and answers only its assigned question. The reviewer's definition holds its tools and report format, so its brief names the question as this skill defines it, the scope's bounds as git refs, the worktree to read from, and the files the question rests on.
+Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`, each on the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. Follow `${CLAUDE_PLUGIN_ROOT}/references/reviewer-dispatch.md` for the one-reviewer-per-question rule and the brief each reviewer fills.
 
 ## Questions
 
@@ -38,5 +38,5 @@ This question can be skipped if no source artifact exists.
 ## Process
 
 1. Resolve the desired scope and determine a clean way to express its bounds to subagents. Gather the artifacts used to design the selected scope if it exists. If there is any ambiguity ask the user for clarifaction but try to resolve it yourself if possible.
-2. Brief and start a reviewer for each question available, following `${CLAUDE_SKILL_DIR}/templates/agent-question.md` for each brief. This step is done when every reviewer's report is in.
+2. Brief and start a reviewer for each question available, following `${CLAUDE_PLUGIN_ROOT}/references/reviewer-dispatch.md`. This step is done when every reviewer's report is in.
 3. Combine all findings together for a final report with a section like `## Question` for each question and the findings below.

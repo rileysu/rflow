@@ -1,7 +1,7 @@
 // @ts-check
 // rflow's OpenCode V2 plugin. It registers every rflow skill in `flows/` and
 // `practices/` under its Claude Code id, `rflow:<name>`, with Claude Code's
-// wording rewritten for OpenCode through the rewrite table (docs/adr/0001), and
+// wording rewritten for OpenCode through the rewrite table, and
 // gives each user-invoked skill a slash command of the same name. It registers
 // every agent in `agents/` as an OpenCode subagent with the same id.
 import { readdirSync, readFileSync } from "node:fs";

@@ -29,10 +29,10 @@
 | shellcheck | Directives in `tests/rflow.bats` | CI |
 | bats | `tests/rflow.bats` | CI |
 | `claude plugin validate --strict` | `.claude-plugin/plugin.json` | CI |
-| `node --test` | `tests/opencode.test.js` | CI |
+| `node --test` | `tests/*.test.js` | CI |
 
 ## Verifying a change
 
 - Script tests live in `tests/rflow.bats`, where `setup` builds a repo with a bare remote and a fake `gh`. Copy an existing `@test` that calls the same command.
-- OpenCode plugin tests live in `tests/opencode.test.js` and call the plugin's `setup` with a fake `ctx`.
+- OpenCode plugin tests live in `tests/opencode.test.js`, which calls the plugin's `setup` with a fake `ctx`, and `tests/readme.test.js`, which checks the README against the flows table.
 - Before pushing, run the shellcheck, bats, validate and `node --test` rows of Commands. CI in `.github/workflows/ci.yml` runs the same four on ubuntu-24.04, with shellcheck pinned to 0.11.0, bats to 1.13.0 and Claude Code to 2.1.300.

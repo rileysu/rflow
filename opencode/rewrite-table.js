@@ -1,6 +1,6 @@
 // @ts-check
 // The rewrite table pairs each piece of Claude-only text in a skill with its
-// OpenCode text (docs/adr/0001). It is the only harness-specific text the
+// OpenCode text. It is the only harness-specific text the
 // plugin holds. Add a row per Claude-only sentence or phrase, matching the
 // skills word for word.
 
