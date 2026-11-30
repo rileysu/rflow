@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- `/rflow:retro` reads the current session for moments where the agent struggled and lists environment fixes in six categories, each quoting the moment it came from, then publishes the fixes the user picks as Reports in the repo that owns each fix. A report can now hold several numbered leads, and `rflow ticket --repo <owner/name>` opens an issue in another repo, keeping it when that repo refuses its labels. Before, a session's lessons ended with the session.
+
 ## 1.1.0
 
 - `/rflow:implement`'s review loop also fixes each fixable finding, being one whose reviewer names a `Fix` of one obvious change inside the branch's files, and any finding rated Blocker now blocks. Before shipping it lists each finding it fixed and asks which of the findings it left to fix. Before, a non-blocking finding with a one-line fix rode into the pull request for the user to catch.

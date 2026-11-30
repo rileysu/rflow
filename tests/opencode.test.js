@@ -390,6 +390,22 @@ test("the packed plugin holds flows/, practices/, references/ and an executable 
   assert.equal(modes.get("scripts/rflow") & 0o111, 0o111, "scripts/rflow is executable");
 });
 
+// The checkout holds files the package leaves out, such as .claude-plugin/, so a path
+// that exists here can still be missing from an OpenCode install.
+test("every path a registered skill or agent names under the plugin root is in the packed plugin", async () => {
+  const packed = packedFiles().map((file) => `${repoRoot}/${file.path}`);
+  const pluginPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[\\w./-]*\\w`, "g");
+  const contents = [...(await registeredSkills()).values(), ...(await registeredAgents()).values()].map(
+    (entry) => [entry.id, entry.content ?? entry.system],
+  );
+
+  for (const [id, content] of contents) {
+    for (const [path] of content.matchAll(pluginPath)) {
+      assert.ok(packed.some((file) => file === path || file.startsWith(`${path}/`)), `${id} names unpacked ${path}`);
+    }
+  }
+});
+
 test("the packed plugin holds no agents/openai.yaml", () => {
   assert.deepEqual(packedFiles().map((file) => file.path).filter((path) => path.endsWith("openai.yaml")), []);
 });

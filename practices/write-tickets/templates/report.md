@@ -1,11 +1,11 @@
 ## Seen or wanted
 
-<what the reporter saw or wants, in their own words>
+1. <one line per lead, saying what the reporter saw or wants in their own words>
 
 ## Evidence
 
-<the commands, output and file references already at hand>
+1. <the commands, output and file references already at hand for the lead of the same number>
 
 ## Found during
 
-<the issue, pull request or audit the reporter was working on or lack thereof>
+<the issue, pull request, audit or retro the reporter was working on or lack thereof>
