@@ -20,7 +20,7 @@ setup() {
   # last repeating: none (no checks reported), error (a failed call), or a bucket such as pending,
   # fail, cancel, skipping or pass. The first $GH_STALE_VIEWS views answer the previous commit,
   # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
-  # database id 2100, and any other POST answers {}. A GET of a page of 100 sub_issues answers
+  # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST answers {}. A GET of a page of 100 sub_issues answers
   # $GH_API_JSON, one JSON array per page, of open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s
   # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of
   # issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
@@ -77,6 +77,7 @@ case "$1 $2" in
     case " $* " in *" --method POST "*) method=POST ;; *) method=GET ;; esac
     case $method:$path in
       POST:*/issues) answer '{"number":21,"id":2100}' "$@" ;;
+      POST:*/labels) [ -z "${GH_LABELS_FAIL:-}" ] || { echo "HTTP 403: Must have triage access" >&2; exit 1; }; answer '{}' "$@" ;;
       POST:*) answer '{}' "$@" ;;
       GET:*/sub_issues\?per_page=100) answer "${GH_API_JSON:-[]}" "$@" ;;
       GET:*/blocked_by\?per_page=100)
@@ -201,7 +202,7 @@ shippable() {
   [ "$status" -eq 0 ]
   for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
     "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "resolve [--not-planned] <issue> <file>" \
-    "ticket [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
+    "ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
     "hotspots [commits] [count]" "help"; do
     has "  $line  "
   done
@@ -1420,6 +1421,48 @@ label create -- needs triage" ]
   run rflow ticket --blocked-by '19 20' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 1 ]
   has "ticket takes an issue number, not '19 20'"
+  [ ! -e "$CALLS" ]
+}
+
+@test "ticket --repo opens and labels the issue in that repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --repo o/other --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF "repos/o/other/issues?state=open&per_page=100" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues -f title=Add login" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues/21/labels -f labels[]=report:bug" "$CALLS"
+  run ! grep -qF "{owner}" "$CALLS"
+}
+
+@test "ticket --repo keeps the issue and names each label that repository refused" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_LABELS_FAIL=1
+  run --separate-stderr rflow ticket --repo o/other --label report:request --label session:hitl --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = $'issue=21\nunlabelled=report:request\nunlabelled=session:hitl' ]
+  [[ $stderr == *"could not add report:request, session:hitl to issue #21 in o/other"* ]]
+}
+
+@test "ticket fails when labelling fails in the current repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_LABELS_FAIL=1
+  run rflow ticket --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "opened issue #21, but could not label it"
+}
+
+@test "ticket refuses --repo beside a parent or blocker, and a repo that is not owner/name, before calling gh" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "--repo takes no --parent or --blocked-by"
+  run rflow ticket --blocked-by 19 --repo o/other --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "--repo takes no --parent or --blocked-by"
+  run rflow ticket --repo 'o/other/x' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "--repo takes owner/name, not 'o/other/x'"
   [ ! -e "$CALLS" ]
 }
 
