@@ -3,7 +3,7 @@ name: design-code
 description: Design code. Use when designing or restructuring a module's interface, finding deepening opportunities, deciding where a seam goes, making code more testable, or when another skill needs the deep module vocabulary.
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/codebase-design/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies SKILL.md, moves its glossary to references/definitions.md, keeps DEEPENING.md and DESIGN-IT-TWICE.md as written, holds tests.md and mocking.md from skills/engineering/tdd at the same commit, and leaves out agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/codebase-design/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies SKILL.md, moves its glossary to references/definitions.md, holds tests.md and mocking.md from skills/engineering/tdd at the same commit, and leaves out agents/openai.yaml. -->
 
 # Design Code
 

@@ -309,6 +309,20 @@ test("every file of the copied practices is free of Claude-only text and Pocock 
   }
 });
 
+test("the design-code adaptation comment names the files it ships and no others", () => {
+  const { files } = practiceCopies.find(({ name }) => name === "design-code");
+  const skill = readFileSync(join(repoRoot, "practices", "design-code", "SKILL.md"), "utf8");
+  const comment = /^<!-- Adapted from .* -->$/m.exec(skill)?.[0];
+  assert.ok(comment, "design-code SKILL.md opens with an adaptation comment");
+
+  // The comment must not claim files the skill does not ship.
+  assert.doesNotMatch(comment, /DEEPENING\.md|DESIGN-IT-TWICE\.md/);
+  // Every supporting file the skill ships is named in the comment.
+  for (const file of files) {
+    if (file !== "SKILL.md") assert.ok(comment.includes(file), `comment names ${file}`);
+  }
+});
+
 test("a command's execute prompts the session with its skill attached and the typed text as the message", async () => {
   const { commands, prompts } = await registeredCommands();
   const [command] = commands.values();
