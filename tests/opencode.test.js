@@ -356,6 +356,14 @@ test("a ctx without command.transform registers the skills and skips the command
   }
 });
 
+test(".claude/CLAUDE.md names no ADR that docs/adr/ does not hold", () => {
+  const claudeMd = readFileSync(join(repoRoot, ".claude/CLAUDE.md"), "utf8");
+
+  for (const [, name] of claudeMd.matchAll(/docs\/adr\/([\w.-]+)/g)) {
+    assert.ok(existsSync(join(repoRoot, "docs/adr", name)), `.claude/CLAUDE.md names missing docs/adr/${name}`);
+  }
+});
+
 test("package.json and .claude-plugin/plugin.json agree on version", () => {
   assert.equal(readJson("package.json").version, readJson(".claude-plugin/plugin.json").version);
 });
