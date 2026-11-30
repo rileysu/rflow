@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- `/rflow:implement`'s review loop also fixes each fixable finding, being one whose reviewer names a `Fix` of one obvious change inside the branch's files, and any finding rated Blocker now blocks. Before shipping it lists each finding it fixed and asks which of the findings it left to fix. Before, a non-blocking finding with a one-line fix rode into the pull request for the user to catch.
+
 ## 1.0.2
 
 - `rflow ship` reads a failed or passed check under gh 2.106 or later, which writes a polling hint to stderr beside `gh pr view`'s answer. Before, ship mistook the hint for a stale head and waited 30 minutes before reporting the checks as still pending.
