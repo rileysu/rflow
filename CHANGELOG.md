@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- The audit's last step names the flow a report's label routes to by pointing at the Reports section of `tickets.md`, instead of restating the `investigate` and `plan` commands, so the routing lives in one place.
+
 ## 1.0.2
 
 - `rflow ship` reads a failed or passed check under gh 2.106 or later, which writes a polling hint to stderr beside `gh pr view`'s answer. Before, ship mistook the hint for a stale head and waited 30 minutes before reporting the checks as still pending.

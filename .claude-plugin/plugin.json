@@ -1,6 +1,6 @@
 {
   "name": "rflow",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Worktree flows that set up, audit, investigate, plan, implement and chart decisions, each ending in a pull request, with every skill and agent they call included.",
   "author": {
     "name": "Riley",
