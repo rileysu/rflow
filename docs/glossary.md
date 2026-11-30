@@ -12,6 +12,10 @@ _Avoid_: Command, workflow, pipeline
 A model-invoked rflow skill that flows call for one way of working or one shared step, such as test-driven development or shipping a worktree.
 _Avoid_: Primitive, helper, sub-skill
 
+**Utils**:
+A user-invoked rflow skill that runs outside the flow model, doing work that changes no repo and ships no pull request.
+_Avoid_: Utility, tool, script
+
 **Harness**:
 The program that runs the flows, being Claude Code or OpenCode.
 _Avoid_: Host, runtime, client, agent
@@ -27,6 +31,10 @@ _Avoid_: Retrospective, postmortem, session review
 **Environment**:
 The docs, steering files, automated checks and tools an agent works with in a repo, apart from the product code a session changes.
 _Avoid_: Setup, tooling, harness
+
+**Memory**:
+One note an agent's harness keeps across sessions, being a topic file in Claude Code's per-project auto memory directory, indexed by a line in its `MEMORY.md`.
+_Avoid_: Auto memory, memory file, note
 
 **Finding**:
 One problem a reviewer reports in an audit or a code review, or a retro reports from a session, carrying a location, a severity and the evidence its question demands.
