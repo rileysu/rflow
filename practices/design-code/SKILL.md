@@ -64,6 +64,18 @@ Always avoid:
 
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for when and how to mock.
 
+## Finding deepening opportunities
+
+A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module. These questions find suspects.
+
+- Where does understanding one concept require bouncing between many small modules?
+- Where is a module's interface nearly as complex as its implementation?
+- Where have pure functions been extracted for testability while the bugs hide in how they are called?
+- Where do tightly coupled modules leak across their seams?
+- Which parts are untested, or hard to test through their current interface?
+
+The deletion test judges a suspect: deleting the module would scatter its complexity across its callers.
+
 ## Smells
 
 - **Mysterious Name** is a function, variable or type whose name does not reveal what it does or holds.

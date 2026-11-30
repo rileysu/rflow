@@ -31,12 +31,7 @@ A bug is behaviour that differs from what the tests, docs, types or callers inte
 
 ### Design
 
-A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module, judged by `${CLAUDE_PLUGIN_ROOT}/practices/design-code/SKILL.md`. These questions find suspects.
-- Where does understanding one concept require bouncing between many small modules?
-- Where is a module's interface nearly as complex as its implementation?
-- Where have pure functions been extracted for testability while the bugs hide in how they are called?
-- Where do tightly coupled modules leak across their seams?
-- Which parts are untested, or hard to test through their current interface?
+A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module, judged by `${CLAUDE_PLUGIN_ROOT}/practices/design-code/SKILL.md`. Ask that skill's suspect questions, and judge each suspect with its deletion test.
 
 The evidence names the module, its interface and the seam, and the deletion test result, being whether deleting the module would scatter its complexity across its callers.
 

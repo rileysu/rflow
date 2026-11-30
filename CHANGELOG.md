@@ -3,6 +3,7 @@
 ## 1.0.3
 
 - The write-tickets Body rule carves a Report's Evidence section out of the "names behaviour and decisions rather than file paths or code" rule, so a published Report keeps its file and line evidence.
+- The audit's Design question asks `design-code`'s five suspect questions and deletion test rather than restating them, so the deepening-opportunity vocabulary lives in one place.
 
 ## 1.0.2
 
