@@ -309,6 +309,34 @@ test("every file of the copied practices is free of Claude-only text and Pocock 
   }
 });
 
+test("design-code holds the suspect questions and the deletion test, and the audit's Design question points there", async () => {
+  const skills = await registeredSkills();
+  const designCode = skills.get("rflow:design-code").content;
+  const audit = skills.get("rflow:audit").content;
+
+  for (const question of [
+    "Where does understanding one concept require bouncing between many small modules?",
+    "Where is a module's interface nearly as complex as its implementation?",
+    "Where have pure functions been extracted for testability while the bugs hide in how they are called?",
+    "Where do tightly coupled modules leak across their seams?",
+    "Which parts are untested, or hard to test through their current interface?",
+  ]) {
+    assert.ok(designCode.includes(question), `design-code holds no suspect question: ${question}`);
+  }
+  assert.match(designCode, /deletion test/);
+
+  assert.match(audit, /practices\/design-code\/SKILL\.md/);
+  for (const question of [
+    "Where does understanding one concept require bouncing between many small modules?",
+    "Where is a module's interface nearly as complex as its implementation?",
+    "Where have pure functions been extracted for testability while the bugs hide in how they are called?",
+    "Where do tightly coupled modules leak across their seams?",
+    "Which parts are untested, or hard to test through their current interface?",
+  ]) {
+    assert.ok(!audit.includes(question), `audit restates a suspect question: ${question}`);
+  }
+});
+
 test("a command's execute prompts the session with its skill attached and the typed text as the message", async () => {
   const { commands, prompts } = await registeredCommands();
   const [command] = commands.values();
