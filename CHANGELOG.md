@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- `/rflow:audit` publishes each bug pick as its own `report:bug` Report and all its deepening opportunity and doc drift picks together as one `report:request` Report, each pick a numbered lead in pick list order. The split rule lives in the Reports section of the tickets reference, which `/rflow:retro` now points to with no change to how it publishes. Before, an audit filed one Report per pick, so nine request findings became nine issues.
+
 ## 1.2.0
 
 - `/rflow:retro` reads the current session for moments where the agent struggled and lists environment fixes in six categories, each quoting the moment it came from, then publishes the fixes the user picks as Reports in the repo that owns each fix. A report can now hold several numbered leads, and `rflow ticket --repo <owner/name>` opens an issue in another repo, keeping it when that repo refuses its labels. Before, a session's lessons ended with the session.
