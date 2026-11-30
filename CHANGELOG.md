@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- The README's opening description notes the audit runs in the current checkout, so it no longer implies every flow opens a worktree and matches the flows table row for the audit.
+
 ## 1.0.2
 
 - `rflow ship` reads a failed or passed check under gh 2.106 or later, which writes a polling hint to stderr beside `gh pr view`'s answer. Before, ship mistook the hint for a stale head and waited 30 minutes before reporting the checks as still pending.
