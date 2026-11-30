@@ -51,4 +51,4 @@ Doc drift is a doc that contradicts the code or another doc, or holds a fact `${
 
 5. Call the Skill tool with `rflow:write-tickets` to publish each pick as its own Report, labelled `report:bug` for a bug and `report:request` otherwise, with the finding's evidence and found during an audit of the scope. Done when each pick has printed its issue number.
 
-6. Report each issue's number and title beside the command its label routes to, `/rflow:investigate <number>` or `/rflow:plan <number>`.
+6. Report each issue's number and title, and name the flow its label routes to as the Reports section of `tickets.md` describes.

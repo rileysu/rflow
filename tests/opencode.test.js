@@ -493,6 +493,16 @@ test("audit step 2 starts one reviewer per question in the same turn and waits f
   assert.ok(agents.has("rflow:reviewer"));
 });
 
+test("audit step 6 points to the tickets.md Reports routing instead of restating it", async () => {
+  const { ctx, skills } = fakeContext();
+  await plugin.setup(ctx);
+  const audit = skills.find((skill) => skill.id === "rflow:audit").content;
+
+  assert.match(audit, /the Reports section of `tickets\.md`/);
+  assert.doesNotMatch(audit, /\/rflow:investigate/);
+  assert.doesNotMatch(audit, /\/rflow:plan/);
+});
+
 test("research starts each researcher through OpenCode's subagent tool by a registered agent id", async () => {
   const { ctx, skills, agents } = fakeContext();
   await plugin.setup(ctx);
