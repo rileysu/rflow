@@ -273,12 +273,14 @@ test("review-code and audit both cite the shared reviewer dispatch reference", a
   }
 });
 
-test("no skill reaches another skill's private templates directory", async () => {
-  const skills = await registeredSkills();
-  const privateTemplate = /\$\{CLAUDE_PLUGIN_ROOT\}\/practices\/[^`]+\/templates\//;
+test("no skill reaches another skill's private templates directory", () => {
+  // Read the raw SKILL.md files, where `${CLAUDE_PLUGIN_ROOT}` is still literal,
+  // since the registered content has already had it rewritten to an absolute path.
+  const privateTemplate = /\$\{CLAUDE_PLUGIN_ROOT\}\/practices\/([^`/]+)\/templates\//;
 
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.content, privateTemplate, skill.id);
+  for (const [name, file] of rflowSkillFiles) {
+    const match = privateTemplate.exec(readFileSync(file, "utf8"));
+    if (match) assert.notEqual(match[1], name, `${name} reaches ${match[1]}'s private templates`);
   }
 });
 
