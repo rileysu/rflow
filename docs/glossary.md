@@ -20,8 +20,16 @@ _Avoid_: Host, runtime, client, agent
 A flow that sweeps a scope of the repo for findings and logs the ones the user picks to the issue tracker.
 _Avoid_: Sweep, survey, scan
 
+**Retro**:
+A flow that reads the current session for moments where the agent struggled and logs the environment fixes the user picks to the issue tracker.
+_Avoid_: Retrospective, postmortem, session review
+
+**Environment**:
+The docs, steering files, automated checks and tools an agent works with in a repo, apart from the product code a session changes.
+_Avoid_: Setup, tooling, harness
+
 **Finding**:
-One problem a reviewer reports in an audit or a code review, carrying a location, a severity and the evidence its question demands.
+One problem a reviewer reports in an audit or a code review, or a retro reports from a session, carrying a location, a severity and the evidence its question demands.
 _Avoid_: Issue, problem, defect
 
 **Blocking finding**:
