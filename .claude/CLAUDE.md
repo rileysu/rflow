@@ -17,13 +17,8 @@ A plugin of worktree flows for Claude Code and OpenCode, holding every skill tho
 - How text from a ticket, issue or user reaches a shell command lives in `references/commands.md`, since an issue title can carry `'` or `$(...)`. Skills that call `rflow` or `gh` read that file rather than restating its rules.
 - An adapted upstream skill opens with a comment naming the upstream path, commit, licence and what rflow changed. Re-sync it by diffing upstream from that commit.
 
-## Script
+## Repo guidance
 
-- `scripts/rflow` runs on the bash 3.2 that macOS ships, so it sticks to bash 3.2 features.
-- Every behaviour has a test in `tests/rflow.bats`, and each fixed bug gets the test that would have caught it.
-
-## Checks and releases
-
-- Before pushing, run the four checks under Development in `README.md`, which CI runs too.
-- Every user-visible change bumps `version` in both `.claude-plugin/plugin.json` and `package.json` to the same value and adds one `CHANGELOG.md` entry, because installed users of either harness keep their copy until the version changes.
 - Repo guidance lives in this file, since `validate --strict` rejects a `CLAUDE.md` at the plugin root.
+
+@../AGENTS.md

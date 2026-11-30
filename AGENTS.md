@@ -1,9 +1,5 @@
-## Agent skills
+## rflow
 
-### Issue tracker
-
-Issues live in this repo's GitHub Issues, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`; research notes under `docs/research/`, documents that fit nowhere else under `docs/misc/`. See `docs/agents/domain.md`.
+- @docs/development.md is how to develop this repo.
+- `docs/glossary.md` holds what this project's terms mean.
+- `docs/adr/` holds why each hard decision went the way it did.
