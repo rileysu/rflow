@@ -5,6 +5,7 @@
 - The write-tickets Body rule carves a Report's Evidence section out of the "names behaviour and decisions rather than file paths or code" rule, so a published Report keeps its file and line evidence.
 - The audit's Design question asks `design-code`'s five suspect questions and deletion test rather than restating them, so the deepening-opportunity vocabulary lives in one place.
 - The audit's last step names the flow a report's label routes to by pointing at the Reports section of `tickets.md`, instead of restating the `investigate` and `plan` commands, so the routing lives in one place.
+- `review-code` and `audit` brief their reviewers from one shared `references/reviewer-dispatch.md` instead of `audit` reaching into `review-code`'s private templates, so reviewer dispatch is one module both cite.
 
 ## 1.0.2
 

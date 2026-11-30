@@ -253,7 +253,7 @@ const practiceCopies = [
   { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
   { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
   { name: "design-code", files: ["SKILL.md", "mocking.md", "tests.md"] },
-  { name: "review-code", files: ["SKILL.md", "templates/agent-question.md"] },
+  { name: "review-code", files: ["SKILL.md"] },
   { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
   { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
   { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
@@ -262,6 +262,25 @@ const practiceCopies = [
 
 // The plugin rewrites only SKILL.md, so a supporting file reaches OpenCode as written.
 const leftoverText = /\$\{CLAUDE_|\$ARGUMENTS|EnterWorktree|ExitWorktree|isolation: "worktree"|Agent call|mattpocock-skills|setup-matt-pocock-skills/;
+
+test("review-code and audit both cite the shared reviewer dispatch reference", async () => {
+  const skills = await registeredSkills();
+  const reference = join(repoRoot, "references", "reviewer-dispatch.md");
+
+  assert.ok(existsSync(reference));
+  for (const name of ["review-code", "audit"]) {
+    assert.ok(skills.get(`rflow:${name}`).content.includes(reference), name);
+  }
+});
+
+test("no skill reaches another skill's private templates directory", async () => {
+  const skills = await registeredSkills();
+  const privateTemplate = /\$\{CLAUDE_PLUGIN_ROOT\}\/practices\/[^`]+\/templates\//;
+
+  for (const skill of skills.values()) {
+    assert.doesNotMatch(skill.content, privateTemplate, skill.id);
+  }
+});
 
 test("references are free of Claude-only text and Pocock ids", () => {
   for (const name of readdirSync(join(repoRoot, "references"))) {
