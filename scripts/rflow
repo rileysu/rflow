@@ -266,8 +266,8 @@ MAX_POLLS=180 UNREPORTED_POLLS=6 ERROR_POLLS=3 POLL_SECONDS=${RFLOW_POLL_SECONDS
 # <command...>: runs the command, printing its stdout, then its stderr only when it fails, and
 # returns its status. gh writes hints to stderr beside a successful answer, which must not reach it.
 answer_of() {
-  local err status
-  { err=$("$@" 2>&1 >&3 3>&-); status=$?; } 3>&1
+  local err status=0
+  { err=$("$@" 2>&1 >&3 3>&-) || status=$?; } 3>&1
   [ "$status" -eq 0 ] || printf '%s\n' "$err"
   return "$status"
 }
