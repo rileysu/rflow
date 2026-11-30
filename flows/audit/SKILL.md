@@ -48,7 +48,7 @@ Doc drift is a doc that contradicts the code or another doc, or holds a fact `${
 
 1. Resolve the scope to its files. Done when the chat lists them.
 
-2. Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it, and a brief following `${CLAUDE_PLUGIN_ROOT}/practices/review-code/templates/agent-question.md`, with the scope's files under Scope and its section under Questions as the question and guidelines. Done when every reviewer's report is in.
+2. Start one reviewer per question in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it, and a brief following `${CLAUDE_PLUGIN_ROOT}/practices/review-code/templates/agent-question.md`, with the scope's files under Scope and its section under Questions as the question and guidelines. Done when every reviewer's report is in before step 3 begins.
 
 3. Match each finding by concept, beyond its wording, against the repo's open issues and its issues closed as not planned. Done when each finding has its matching issue number or none.
 
