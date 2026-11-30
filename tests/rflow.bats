@@ -25,7 +25,8 @@ setup() {
   # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of
   # issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
   # `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view` answers
-  # $GH_EDITED_ISSUE_JSON when it is set.
+  # $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT is set,
+  # as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -43,6 +44,7 @@ stale() { [ -n "${GH_STALE_VIEWS:-}" ] && [ "$(cat "$views" 2>/dev/null | wc -l)
 case "$1 $2" in
   "pr view")
     echo >>"$views"
+    [ -z "${GH_HINT:-}" ] || echo "hint: use gh event listen instead of polling" >&2
     if stale; then head=previous; else head=$(git rev-parse HEAD); fi
     answer "${GH_PR_JSON:-"{\"headRefOid\":\"$head\"}"}" "$@"; exit ;;
   "issue view")
@@ -810,6 +812,7 @@ checks=none" ]
   run rflow ship --title x --body-file "$BODY"
   [ "$status" -eq 1 ]
   has "gh could not read the checks"
+  has "jq: parse error"
   lacks "still pending"
   [ "$(wc -l <"$BATS_TEST_TMPDIR/pr-views")" -eq 3 ]
 }
@@ -822,6 +825,20 @@ checks=none" ]
   has "checks=pass"
   [ "$(calls 'pr checks')" -eq 1 ]
   [ "$(wc -l <"$BATS_TEST_TMPDIR/pr-views")" -eq 3 ]
+}
+
+@test "ship reads the pull request's head from gh's answer when gh also writes a hint to stderr" {
+  shippable
+  export GH_HINT=1 GH_CHECKS="pending fail"
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 1 ]
+  has "fail	test"
+  [ "$(calls 'pr checks')" -eq 2 ]
+  rm "$CALLS"
+  export GH_CHECKS=pass
+  run rflow ship --title x --body-file "$BODY"
+  [ "$status" -eq 0 ]
+  has "checks=pass"
 }
 
 @test "ship skips a fork's pull request whose head shares the branch name" {
