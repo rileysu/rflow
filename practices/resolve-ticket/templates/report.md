@@ -9,3 +9,7 @@
 ## Docs
 
 <a link to the docs pull request the flow shipped while substantiating the report, or "None">
+
+## Left out
+
+<one line per lead not planned and why, or "None">
