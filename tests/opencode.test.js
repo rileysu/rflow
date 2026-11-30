@@ -364,6 +364,25 @@ test(".claude/CLAUDE.md names no ADR that docs/adr/ does not hold", () => {
   }
 });
 
+test("write-tickets carves a Report's Evidence section out of the no-file-paths Body rule", async () => {
+  const skills = await registeredSkills();
+  const writeTickets = skills.get("rflow:write-tickets").content;
+
+  // The Body rule names behaviour and decisions rather than file paths or code,
+  // yet a Report's Evidence section keeps the file and line evidence at hand.
+  assert.match(writeTickets, /names behaviour and decisions rather than file paths or code/);
+  assert.match(writeTickets, /Report's Evidence section[^.]*keeps[^.]*file[^.]*evidence/);
+});
+
+test("the report template's Evidence section holds the file references and output at hand", () => {
+  const template = readFileSync(
+    join(repoRoot, "practices", "write-tickets", "templates", "report.md"),
+    "utf8",
+  );
+
+  assert.match(template, /## Evidence\n\n<the commands, output and file references already at hand>/);
+});
+
 test("package.json and .claude-plugin/plugin.json agree on version", () => {
   assert.equal(readJson("package.json").version, readJson(".claude-plugin/plugin.json").version);
 });
