@@ -7,6 +7,7 @@
 - The audit's Design question asks `design-code`'s five suspect questions and deletion test rather than restating them, so the deepening-opportunity vocabulary lives in one place.
 - The audit's last step names the flow a report's label routes to by pointing at the Reports section of `tickets.md`, instead of restating the `investigate` and `plan` commands, so the routing lives in one place.
 - `review-code` and `audit` brief their reviewers from one shared `references/reviewer-dispatch.md` instead of `audit` reaching into `review-code`'s private templates, so reviewer dispatch is one module both cite.
+- The `design-code` adaptation comment no longer claims rflow keeps `DEEPENING.md` and `DESIGN-IT-TWICE.md`, which it does not ship, and now names only the files the skill ships.
 
 ## 1.0.2
 
