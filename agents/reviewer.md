@@ -20,7 +20,7 @@ Severity falls into these categories and definitions:
 
 ## Fix
 
-Give a finding a `Fix` naming one change only when exactly one obvious change resolves it and that change stays inside the files the scope changes or lists, since the caller may apply it without asking anyone. Every other finding has no `Fix`.
+Give a finding a `Fix` naming one change only when exactly one obvious change resolves it and that change stays inside the files the branch changed, since such a change needs no one's judgement. Every other finding has no `Fix`.
 
 ## Goal
 
