@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- `review-code` and `audit` brief their reviewers from one shared `references/reviewer-dispatch.md` instead of `audit` reaching into `review-code`'s private templates, so reviewer dispatch is one module both cite.
+
 ## 1.0.2
 
 - `rflow ship` reads a failed or passed check under gh 2.106 or later, which writes a polling hint to stderr beside `gh pr view`'s answer. Before, ship mistook the hint for a stale head and waited 30 minutes before reporting the checks as still pending.
