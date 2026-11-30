@@ -21,8 +21,16 @@ A flow that sweeps a scope of the repo for findings and logs the ones the user p
 _Avoid_: Sweep, survey, scan
 
 **Finding**:
-One problem an audit reports, carrying a location and the evidence its category demands.
+One problem a reviewer reports in an audit or a code review, carrying a location, a severity and the evidence its question demands.
 _Avoid_: Issue, problem, defect
+
+**Blocking finding**:
+A finding the implement flow must fix before it ships the branch, being a hard violation of a documented standard, a spec line the branch misses, any finding rated Blocker, or a finding the user picks to fix.
+_Avoid_: Must-fix
+
+**Fixable finding**:
+A finding that does not block, whose report names exactly one obvious change, inside the files the branch changed, that resolves it.
+_Avoid_: Trivial finding, quick fix, nit
 
 **Hot spot**:
 A file among those changed most often in recent history, and the default scope of an audit.
