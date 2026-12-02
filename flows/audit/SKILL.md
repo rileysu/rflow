@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-Reviewers read the current checkout, while a Report outlives it, so the ref every lead's evidence is read at is the commit the checkout is at.
+Reviewers read the scope's files as they stand in the current checkout, while a Report outlives it, so the ref every lead's evidence is read at is the commit the checkout is at, and the scope's files hold no uncommitted changes so that their lines match that commit.
 
 ## Questions
 
@@ -31,19 +31,19 @@ The audit files no lead the tracker already holds, being one that matches, by co
 
 ## Reports
 
-The audit publishes the picks in the current repo, split into at most two Reports by the audit's rule in the Reports section of `tickets.md`.
+The audit publishes the picks in the current repo, split into at most two Reports by the audit's rule in the Reports section of `tickets.md`. A Bug pick claims broken behaviour, and a Design or Doc drift pick does not.
 
 Each lead carries the finding as the reviewer wrote it, so that the session that takes the Report up only has to re-read the cited files. Its Evidence entry gives its severity, its file and line at the ref Scope names, and its sources.
 
 ## Process
 
-1. Resolve the scope to its files, and record the commit the checkout is at as the ref. Done when the chat lists the files and the ref.
+1. Resolve the scope to its files, and record the commit the checkout is at as the ref. When any of those files has uncommitted changes, ask the user to commit them or set them aside before going on. Done when the chat lists the files and the ref, and none of the files has uncommitted changes.
 
-2. Call the Skill tool with `rflow:review-code` to ask the Bug, Design and Doc drift questions over the scope's files in the current checkout. Done when its report holds a section for each question.
+2. Call the Skill tool with `rflow:review-code` to ask the questions that Questions names over the scope's files in the current checkout. Done when its report holds a section for each question.
 
 3. Match each finding against the tracker as Known leads describes. Done when each finding has its matching issue number or none.
 
-4. Show the pick list in chat, with each finding that two reviewers share listed once, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any matching issue. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known leads, report that the audit published nothing and stop.
+4. Show the pick list in chat, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any matching issue. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known leads, report that the audit published nothing and stop.
 
 5. Call the Skill tool with `rflow:write-tickets` to publish the picks as Reports found during an audit of the scope, as Reports describes. Done when each Report has printed its issue number.
 

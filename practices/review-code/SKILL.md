@@ -25,9 +25,11 @@ Start one reviewer per question, all as foreground agents in the same turn, thro
 
 ## Questions
 
+In Standards and Design, a documented standard that allows exceptions negates a finding where one applies, and anything the development guide lists under Enforced by tooling is skipped.
+
 ### Standards
 
-Standards asks whether the scope follows the repo's documented standards, being its development guide, `docs/development.md`, and the docs reference, `${CLAUDE_PLUGIN_ROOT}/references/docs.md`. A breach cites the file, location inside the file and the rule, and only a breach can be a hard violation. A documented standard that allows exceptions negates a finding where one applies, and anything the guide lists under Enforced by tooling is skipped.
+Standards asks whether the scope follows the repo's documented standards, being its development guide, `docs/development.md`, and the docs reference, `${CLAUDE_PLUGIN_ROOT}/references/docs.md`. A breach cites the file, location inside the file and the rule, and only a breach can be a hard violation.
 
 ### Design
 
@@ -49,4 +51,4 @@ Doc drift asks whether a doc contradicts the code or another doc, or holds a fac
 
 1. Resolve the scope, the questions to ask, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope in the form the caller gave it and each question to ask.
 2. Brief and start a reviewer for each question, following `${CLAUDE_SKILL_DIR}/templates/agent-question.md` for each brief. Done when every reviewer's report is in.
-3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Done when each question asked has its section.
+3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as its reviewer wrote them, and list a finding two reviewers share once. Done when each question asked has its section.

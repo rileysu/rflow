@@ -57,7 +57,7 @@ A report can hold several leads that the reporter wants decided together, number
 
 A flow that publishes several picks as Reports splits them by the rule for that flow below. In every Report that holds several picks, each pick is a numbered lead in pick list order, with its evidence under the same number.
 
-- The audit files every pick that claims broken behaviour in one `report:bug` Report and every other pick in one `report:request` Report, since `investigate` diagnoses every lead of a bug Report in one session and `plan` shapes a report with several leads into one spec, so an audit costs at most two sessions.
+- The audit files every pick that claims broken behaviour in one `report:bug` Report and every other pick in one `report:request` Report, since the flow each label routes to takes all the leads of a Report in one session, so an audit costs at most two sessions.
 - The retro files each pick that claims broken behaviour as its own `report:bug` Report, keeping the rule that held before `investigate` took several leads in one session, since only the audit moved to one bug Report. It files the other picks as one `report:request` Report per owning repo, since `plan` shapes a report with several leads into one spec.
 
 The human turns a report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. That flow substantiates the report, then either closes it with a comment linking the tickets or spec that resolve it, or closes it as not planned. A report holding several leads closes with its comment once any lead becomes work, naming each lead split off as its own Report and each lead left out and why.

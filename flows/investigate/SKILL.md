@@ -35,7 +35,7 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 3. Remove every `[DEBUG-...]` log and throwaway harness, leaving only domain doc changes in `git status`.
 
-4. Shape the fix of a report with one lead as one Implementation ticket when one fresh context can finish it, and as a spec otherwise. Shape the fixes of a report with several leads as one spec. Each fix carries its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams and each lead split off.
+4. Shape the fix of a report with one lead as one Implementation ticket when one fresh context can finish it, and as a spec otherwise, and the fixes of a report with several leads as Leads describes. Each fix carries its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams and each lead split off.
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
