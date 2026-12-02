@@ -15,13 +15,13 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` if you haven't already.
 
 ## Scope and questions
 
-The caller gives the scope either as git refs, covering the changes between them, or as a list of files, covering those files as they stand in the worktree. Each reviewer's brief names the scope in the form the caller gave it, since a list of files has no diff to start from.
+The caller gives the scope either as git refs, covering the changes between them, or as a list of files, covering those files as they stand in the worktree.
 
 The caller can name which questions to ask. With no names, ask every question below that applies to the scope.
 
 ## Routing
 
-Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. Each reviewer reads the entire scope itself, follows it into the code it calls and the docs that describe it, and answers only its assigned question. The reviewer's definition holds its tools and report format, so its brief names the question as this skill defines it, the scope, the worktree to read from, and the files the question rests on.
+Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. The reviewer's definition holds how it reads the scope, its tools and its report format, so each brief fills `${CLAUDE_SKILL_DIR}/templates/agent-question.md` and adds nothing the definition already says.
 
 ## Questions
 
@@ -49,6 +49,6 @@ Doc drift asks whether a doc contradicts the code or another doc, or holds a fac
 
 ## Process
 
-1. Resolve the scope, the questions to ask, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope in the form the caller gave it and each question to ask.
-2. Brief and start a reviewer for each question, following `${CLAUDE_SKILL_DIR}/templates/agent-question.md` for each brief. Done when every reviewer's report is in.
+1. Resolve the scope, the questions to ask, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope and each question to ask.
+2. Brief and start a reviewer for each question. Done when every reviewer's report is in.
 3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as its reviewer wrote them, and list a finding two reviewers share once. Done when each question asked has its section.

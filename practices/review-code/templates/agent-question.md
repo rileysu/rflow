@@ -8,7 +8,7 @@
 
 ## Guidelines
 
-<a detailed description on how to evaluate for the provided question: aspects to evaluate, smells, tools to quantify guidelines, and the files the question rests on>
+<a detailed description on how to evaluate for the provided question, covering the aspects to evaluate, smells, tools to quantify guidelines, and the files the question rests on>
 
 ## Report
 

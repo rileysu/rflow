@@ -47,4 +47,4 @@ Each lead carries the finding as the reviewer wrote it, so that the session that
 
 5. Call the Skill tool with `rflow:write-tickets` to publish the picks as Reports found during an audit of the scope, as Reports describes. Done when each Report has printed its issue number.
 
-6. Report each Report's number and title beside the command its label routes to, `/rflow:investigate <number>` for the bug Report and `/rflow:plan <number>` for the request Report. Tell the user that running each command in this session keeps the reviewers' reports in context, so that flow starts from them. Done when every published Report is listed with its command.
+6. Report each Report's number and title beside the command its label routes to, `/rflow:investigate <number>` for the bug Report and `/rflow:plan <number>` for the request Report. Tell the user that running each command in this session keeps the reviewers' reports in context, so that flow starts from them. Done when every published Report is listed with its command and the user has been told to run each in this session.
