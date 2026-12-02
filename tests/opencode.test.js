@@ -194,6 +194,19 @@ test("review-code defines each review question once and no other skill defines o
   }
 });
 
+// A skill's other files are private to it and can be renamed without notice, so
+// another skill reaches it only through its SKILL.md.
+test("no skill names a file inside another skill's directory other than its SKILL.md", async () => {
+  const skills = await registeredSkills();
+  const skillPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:flows|practices)/([a-z-]+)/([\\w./-]*\\w)`, "g");
+
+  for (const skill of skills.values()) {
+    for (const [path, owner, file] of skill.content.matchAll(skillPath)) {
+      assert.ok(`rflow:${owner}` === skill.id || file === "SKILL.md", `${skill.id} names ${path}`);
+    }
+  }
+});
+
 test("no registered skill or shared reference holds a mattpocock-skills id", async () => {
   const skills = await registeredSkills();
   const pocockId = /mattpocock-skills/;
