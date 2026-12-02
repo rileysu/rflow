@@ -1,6 +1,6 @@
 ---
 name: investigate
-description: Diagnose a bug's cause in a docs worktree, then ship the docs and publish the fix as one ticket or a spec with tickets.
+description: Diagnose the cause of each lead in a bug report in a docs worktree, then ship the docs and publish the fixes as one ticket or a spec with tickets.
 argument-hint: <bug report>
 disable-model-invocation: true
 ---
@@ -13,6 +13,12 @@ The bug report is `$ARGUMENTS`. Ask for one if it is empty.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` if you haven't already.
 
+## Leads
+
+A bug report holds one lead, or several numbered leads as the Reports section of tickets.md describes. Investigate diagnoses every lead in turn in this one session and shapes all the fixes as one unit of work, so a report costs one session and the fixes that share code are planned together.
+
+A lead outgrows the session when finishing its diagnosis would leave too little context for the leads after it, or when it waits on something only the user can provide later. Such a lead is split off as its own bug Report carrying its evidence so far, with the reason told to the user, so the leads that remain still reach a fix.
+
 ## Resolving
 
 Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the bug report when it is a Report, from the moment work on it begins.
@@ -21,7 +27,7 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short bug title.
 
-2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the bug. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. Done when the conversation holds all four.
+2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on each lead in turn. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. Done when the conversation holds all four for every lead not split off.
    - the red loop command and its redacted output
    - the minimised repro
    - the hypothesis an Instrument probe confirmed, with the probe's evidence
@@ -29,8 +35,8 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 3. Remove every `[DEBUG-...]` log and throwaway harness, leaving only domain doc changes in `git status`.
 
-4. Shape the fix as one Implementation ticket when one fresh context can finish it, and as a spec otherwise, carrying the minimised repro, the confirmed hypothesis and the regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks and seams.
+4. Shape the fixes as one Implementation ticket when one fresh context can finish them all, and as a spec otherwise, with each fix carrying its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams and each lead split off.
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.
+6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, including the bug Report of each lead split off, then list each one's number and title.
