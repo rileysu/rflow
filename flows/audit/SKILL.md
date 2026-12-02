@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-Reviewers read the current checkout, while a Report outlives it, so every finding cites its evidence at the file, line and ref it was read at, being the commit the checkout is at.
+Reviewers read the current checkout, while a Report outlives it, so the ref every lead's evidence is read at is the commit the checkout is at.
 
 ## Questions
 
@@ -31,15 +31,15 @@ The audit files no lead the tracker already holds, being one that matches, by co
 
 ## Reports
 
-The audit publishes the picks as at most two Reports in the current repo, a `report:bug` Report holding every picked bug lead and a `report:request` Report holding every other picked lead, in place of one bug Report per pick, since `investigate` diagnoses each lead of a bug Report in one session and `plan` shapes a request Report into one spec. Each Report numbers its leads in pick list order as the Reports section of `tickets.md` describes.
+The audit publishes the picks in the current repo, split into at most two Reports by the audit's rule in the Reports section of `tickets.md`.
 
-Each lead carries the finding as the reviewer wrote it, with its severity, its evidence at file, line and ref, and its sources, so that the session that takes the Report up only has to re-read the cited files.
+Each lead carries the finding as the reviewer wrote it, so that the session that takes the Report up only has to re-read the cited files. Its Evidence entry gives its severity, its file and line at the ref Scope names, and its sources.
 
 ## Process
 
-1. Resolve the scope to its files. Done when the chat lists them.
+1. Resolve the scope to its files, and record the commit the checkout is at as the ref. Done when the chat lists the files and the ref.
 
-2. Call the Skill tool with `rflow:review-code` to ask the Bug, Design and Doc drift questions over the scope's files in the current checkout, naming the ref each finding cites. Done when its report holds a section for each question.
+2. Call the Skill tool with `rflow:review-code` to ask the Bug, Design and Doc drift questions over the scope's files in the current checkout. Done when its report holds a section for each question.
 
 3. Match each finding against the tracker as Known leads describes. Done when each finding has its matching issue number or none.
 

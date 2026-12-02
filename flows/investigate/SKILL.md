@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT
 
 ## Leads
 
-A bug report holds one lead, or several numbered leads as the Reports section of tickets.md describes. Investigate diagnoses every lead in turn in this one session and shapes all the fixes as one unit of work, so a report costs one session and the fixes that share code are planned together.
+A bug report holds one lead, or several numbered leads as the Reports section of tickets.md describes. Investigate diagnoses every lead in turn in this one session and shapes the fixes of several leads as one spec, so a report costs one session and the fixes that share code are planned together.
 
 A lead outgrows the session when finishing its diagnosis would leave too little context for the leads after it, or when it waits on something only the user can provide later. Such a lead is split off as its own bug Report carrying its evidence so far, with the reason told to the user, so the leads that remain still reach a fix.
 
@@ -35,8 +35,8 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 3. Remove every `[DEBUG-...]` log and throwaway harness, leaving only domain doc changes in `git status`.
 
-4. Shape the fixes as one Implementation ticket when one fresh context can finish them all, and as a spec otherwise, with each fix carrying its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams and each lead split off.
+4. Shape the fix of a report with one lead as one Implementation ticket when one fresh context can finish it, and as a spec otherwise. Shape the fixes of a report with several leads as one spec. Each fix carries its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams and each lead split off.
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, including the bug Report of each lead split off, then list each one's number and title.
+6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, including the bug Report of each lead split off. Done when every published issue, including each split-off bug Report, is listed with its number and title.
