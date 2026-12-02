@@ -5,7 +5,7 @@ argument-hint: "[path, area or git ref]"
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, asks the Explore questions as one of three rflow:reviewer questions, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Report tickets. -->
+<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, moves the Explore questions and the deletion test to rflow:design-code, asks them through the Design question of rflow:review-code, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Report tickets. -->
 
 # Audit
 
@@ -23,32 +23,13 @@ Reviewers read the current checkout. A reader takes a finding's file and line to
 
 ## Questions
 
-Each question goes to one reviewer, which starts from the scope's files and follows them into the code they call and the docs that describe them.
-
-### Bug
-
-A bug is behaviour that differs from what the tests, docs, types or callers intend. The evidence is the line plus a quote of the intent it breaks, or the output of a command that already exists, such as a failing test.
-
-### Design
-
-A deepening opportunity is a shallow module, a leaking seam or a missing seam that a refactor could turn into a deep module, judged by `${CLAUDE_PLUGIN_ROOT}/practices/design-code/SKILL.md`. These questions find suspects.
-- Where does understanding one concept require bouncing between many small modules?
-- Where is a module's interface nearly as complex as its implementation?
-- Where have pure functions been extracted for testability while the bugs hide in how they are called?
-- Where do tightly coupled modules leak across their seams?
-- Which parts are untested, or hard to test through their current interface?
-
-The evidence names the module, its interface and the seam, and the deletion test result, being whether deleting the module would scatter its complexity across its callers.
-
-### Doc drift
-
-Doc drift is a doc that contradicts the code or another doc, or holds a fact `${CLAUDE_PLUGIN_ROOT}/references/docs.md` places elsewhere. The docs are `CLAUDE.md`, `AGENTS.md`, every `SKILL.md` and the files they point to, the README and `docs/`. The evidence quotes both sides, each with its file and line.
+The audit asks the Bug, Design and Doc drift review questions that `rflow:review-code` defines, one per category.
 
 ## Process
 
 1. Resolve the scope to its files. Done when the chat lists them.
 
-2. Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it, and a brief following `${CLAUDE_PLUGIN_ROOT}/practices/review-code/templates/agent-question.md`, with the scope's files under Scope and its section under Questions as the question and guidelines. Done when every reviewer's report is in.
+2. Call the Skill tool with `rflow:review-code` to ask the Bug, Design and Doc drift questions over the scope's files in the current checkout, passing on when each finding names the ref it was read at. Done when its report holds a section for each question.
 
 3. Match each finding by concept, beyond its wording, against the repo's open issues and its issues closed as not planned. Done when each finding has its matching issue number or none.
 

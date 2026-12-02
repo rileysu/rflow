@@ -4,11 +4,11 @@
 
 ## Scope
 
-<the details of where the scope is located and what commands are needed to see it>
+<the scope as the caller gave it, either the git refs that bound its changes or its list of files, the worktree to read it from, and the commands that show it>
 
 ## Guidelines
 
-<a detailed description on how to evaluate for the provided question: aspects to evaluate, smells, tools to quantify guidelines>
+<a detailed description on how to evaluate for the provided question: aspects to evaluate, smells, tools to quantify guidelines, and the files the question rests on>
 
 ## Report
 
@@ -21,7 +21,7 @@
 
 1. <finding>
    - Severity: Blocker | High | Low
-   - Evidence: <file>:<line>, <quoted code>
+   - Evidence: <file>:<line>, <the quote or command output the question asks for>
    - Sources: <the guideline, spec line or file the finding rests on>
    - Fix: <the one change that resolves it, only when the reviewer's definition gives the finding a `Fix`, and otherwise leave this line out>
 ```

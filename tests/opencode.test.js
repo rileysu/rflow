@@ -160,6 +160,40 @@ test("every skill named in a Skill tool call is a registered id", async () => {
   assert.ok(calls > 0, "found no Skill tool calls");
 });
 
+// A skill names another as `rflow:<name>` or as its bare name in backticks, and a
+// name that matches no skill or agent points the reader at nothing.
+test("every skill or agent that a skill, agent or reference names is registered", async () => {
+  const skills = await registeredSkills();
+  const agents = await registeredAgents();
+  const texts = [
+    ...[...skills.values()].map((skill) => [skill.id, skill.content]),
+    ...[...agents.values()].map((agent) => [agent.id, agent.system]),
+    ...readdirSync(join(repoRoot, "references")).map((name) => [name, readFileSync(join(repoRoot, "references", name), "utf8")]),
+  ];
+  const named = /rflow:([a-z]+(?:-[a-z]+)*)|`([a-z]+(?:-[a-z]+)+)`/g;
+
+  for (const [source, text] of texts) {
+    for (const [, prefixed, bare] of text.matchAll(named)) {
+      const id = `rflow:${prefixed ?? bare}`;
+      assert.ok(skills.has(id) || agents.has(id), `${source} names unregistered ${prefixed ?? bare}`);
+    }
+  }
+});
+
+// The review-code practice owns every review question, so a question defined
+// elsewhere can drift from it.
+test("review-code defines each review question once and no other skill defines one", async () => {
+  const skills = await registeredSkills();
+  const questionHeading = /^#+ (Standards|Design|Spec|Bug|Doc drift)$/gm;
+
+  const defined = [...skills.get("rflow:review-code").content.matchAll(questionHeading)].map(([, name]) => name);
+  assert.deepEqual(defined.sort(), ["Bug", "Design", "Doc drift", "Spec", "Standards"]);
+  for (const skill of skills.values()) {
+    if (skill.id === "rflow:review-code") continue;
+    assert.deepEqual([...skill.content.matchAll(questionHeading)].map(([heading]) => heading), [], skill.id);
+  }
+});
+
 test("no registered skill or shared reference holds a mattpocock-skills id", async () => {
   const skills = await registeredSkills();
   const pocockId = /mattpocock-skills/;
