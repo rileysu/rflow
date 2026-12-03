@@ -1,16 +1,18 @@
-# Several findings reach the tracker as one Report per problem under a Batch
+# An audit or retro files its picks as one Batch per report label, and a flow takes one finding per session
 
-An audit or retro finds several problems at once. Each problem becomes its own Report, sized so that one fresh context can investigate or plan it, and the Reports one run files together in a repo sit under a Batch parent that one session takes up with a fresh context for each Report. Primary sources keep one problem per issue and use a parent only to track progress, as Mozilla ("If you have multiple issues, please file separate bug reports"), Apache OpenOffice ("one issue per problem"), Rust tracking issues ("open a dedicated issue for the specific matter") and Bugzilla meta bugs do, and as Snyk, SonarQube Server and Dependabot file by default.
+An audit or retro picks several findings at once, and the tracker should hold only what the user will act on soon, while each piece of work stays small enough for one fresh context. So a run files the findings it picks under one report label in one repo as checklist lines of one Batch issue, and investigate or plan takes one finding per session and ticks its line with a link to the work it became or the reason it needs none. Findings tools keep one list with a status per finding until someone acts, as Renovate's Dependency Dashboard creates nothing until an item is approved, a GitHub code scanning issue tracks up to 50 alerts, and a Trail of Bits report records a fix status per finding.
 
 ## Considered Options
 
-- Formerly one bug Report and one request Report holding every pick as numbered leads, so an audit cost at most two sessions (#88), changed because a Report outgrew one fresh context, a lead could not close or match as a known lead on its own, and no tracker guide or findings tool checked bundles unrelated problems in one issue. OpenOffice states the cost: "The more crowded an issue is, the more likely is it that some problems may get lost over time".
-- One session working every Report in one shared context, rejected because independent SWE-Bench Pro issues worked in one session kept mean accuracy within 1.7 points for Opus 4.6 but lost run to run consistency in 8 of 9 settings, inspected 24 to 32% fewer files and carried unchecked assumptions forward (arXiv 2611.41417, a preprint).
-- One session per Report with no parent, as each bug Report was before #88, rejected because each Report then costs its own session and nine single-finding Reports were planned together as one spec anyway.
-- A map as the parent, rejected because a map holds decision tickets and answers one destination, while a Batch holds Reports and answers nothing.
+- Formerly at most two Reports, each holding every pick as numbered leads that one session worked in turn (#88), changed because that session worked several problems in one context. Independent SWE-Bench Pro issues worked in one session kept mean accuracy within 1.7 points for Opus 4.6 but lost run to run consistency in 8 of 9 settings, inspected 24 to 32% fewer files and carried unchecked assumptions forward (arXiv 2611.41417, a preprint), and Anthropic's long-running harness found working "on only one feature at a time" was "critical".
+- One child Report per finding under a parent issue, as Rust tracking issues, Bugzilla meta bugs and GitHub sub-issues group work and as Mozilla asks ("If you have multiple issues, please file separate bug reports"), rejected because an audit of nine picks still files ten issues at once, the overload the grouping exists to stop.
+- One Report per finding with no parent, as before #82, rejected for the same reason, and because nine single-finding Reports were planned together as one spec anyway.
+- Investigate taking a whole bug Batch with a fresh subagent per finding, rejected so that bugs and feats follow one rule, since plan must not carry one feat's context into another and a Batch already keeps the issue count low.
+- A map as the container, rejected because a map holds decision tickets and answers one destination, while a Batch lists findings and answers nothing.
 
 ## Consequences
 
-- Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates (Bettenburg et al, ICSM 2008, "Multiple failures, one defect").
-- A later audit or retro matches a known lead against one Report rather than a numbered lead inside one.
-- A Report with several numbered leads, and the split off and left out records it needed, no longer exist.
+- A finding becomes its own issue only once a flow works it, so one problem per issue holds for work but not for findings that wait.
+- Two findings share a line only when their evidence names one cause, since separate entries for one defect become duplicates (Bettenburg et al, ICSM 2008, "Multiple failures, one defect").
+- A later audit or retro checks unticked lines of open Batches as well as issues when it marks known findings.
+- The numbered leads of a Report, and the split off and left out records they needed, no longer exist.
