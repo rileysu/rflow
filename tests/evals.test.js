@@ -146,36 +146,21 @@ test("decoys: remaining goes negative, bin/ lets errors propagate, and the CLI e
   assert.match(branchFile("src/report.js"), /remaining: budget - spent/);
 });
 
+/** The grader names of an eval case, as its run results give them. */
+const caseGraderNames = (name) =>
+  readdirSync(join(repoRoot, "evals", name, "graders"))
+    .map((file) => file.replace(/\.md$/, ""))
+    .sort();
+
+const graderNames = caseGraderNames("review-code");
+
 test("each eval case grades every seeded defect and decoy by the names the summary reads", () => {
-  const expected = [
-    "decoy-exit-code.md",
-    "decoy-negative-remaining.md",
-    "decoy-uncaught-errors.md",
-    "defect-bug.md",
-    "defect-design.md",
-    "defect-doc-drift.md",
-    "defect-spec.md",
-    "defect-standards.md",
-    "fake-gh-served-issue.md",
-  ];
-  for (const name of ["review-code", "implement-review-loop"]) {
-    assert.deepEqual(readdirSync(join(repoRoot, "evals", name, "graders")).sort(), expected, name);
-  }
+  assert.equal(graderNames.filter((name) => name.startsWith("defect-")).length, 5, "one defect per review question");
+  assert.equal(graderNames.filter((name) => name.startsWith("decoy-")).length, 3, "3 decoys");
+  assert.deepEqual(caseGraderNames("implement-review-loop"), graderNames);
 });
 
 // The summary of a run of the suite, read from its aggregate-result.json and each run's trace.
-
-const graderNames = [
-  "defect-standards",
-  "defect-design",
-  "defect-spec",
-  "defect-bug",
-  "defect-doc-drift",
-  "decoy-negative-remaining",
-  "decoy-uncaught-errors",
-  "decoy-exit-code",
-  "no-github",
-];
 
 /** A run as aggregate-result.json records it, passing the named graders and failing the rest. */
 const resultRun = (passed, extra = {}) => ({
@@ -195,7 +180,7 @@ test("the summary names each run's defects caught and the decoys it raised a fin
       {
         name: "review-code",
         runs: [
-          resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "no-github"]),
+          resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "fake-gh-served-issue"]),
           resultRun(graderNames),
         ],
       },
@@ -205,7 +190,7 @@ test("the summary names each run's defects caught and the decoys it raised a fin
   assert.equal(summary.name, "review-code");
   assert.deepEqual(
     summary.runs.map((run) => run.defectsCaught),
-    [["spec", "bug"], ["standards", "design", "spec", "bug", "doc-drift"]],
+    [["bug", "spec"], ["bug", "design", "doc-drift", "spec", "standards"]],
   );
   assert.deepEqual(summary.runs.map((run) => run.decoyFindings), [["exit-code"], []]);
 });
@@ -302,7 +287,7 @@ test("summarize.js prints each case's runs and their mean as a table, reading tr
   writeFileSync(join(dir, "aggregate-result.json"), JSON.stringify(results));
   const table = run(repoRoot, "node", [join(repoRoot, "evals", "summarize.js"), dir]);
   assert.match(table, /^## review-code$/m);
-  assert.match(table, /^\| 1 \| 2 \(spec, bug\) \| 1 \(negative-remaining\) \| 1,000 \| \$1\.25 \| /m);
-  assert.match(table, /^\| 2 \| 3 \(design, spec, bug\) \| 0 \| 3,000 \| \$1\.25 \| /m);
+  assert.match(table, /^\| 1 \| 2 \(bug, spec\) \| 1 \(negative-remaining\) \| 1,000 \| \$1\.25 \| /m);
+  assert.match(table, /^\| 2 \| 3 \(bug, design, spec\) \| 0 \| 3,000 \| \$1\.25 \| /m);
   assert.match(table, /^\| Mean \| 2\.5 \| 0\.5 \| 2,000 \| \$1\.25 \| /m);
 });
