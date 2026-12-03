@@ -37,11 +37,11 @@ One aspect of a scope that a code review or an audit asks one reviewer to judge,
 _Avoid_: Check, lens, category
 
 **Blocking finding**:
-A finding the implement flow must fix before it ships the branch, being a hard violation of a documented standard, a spec line the branch misses, any finding rated Blocker, or a finding the user picks to fix.
+A finding the implement flow must fix before it ships the branch, being a hard violation of a documented standard, a spec line the branch misses, any finding rated Blocker, or a finding the user picks to fix, unless the fix pass drops it because its cited evidence does not confirm it.
 _Avoid_: Must-fix
 
 **Fixable finding**:
-A finding that does not block, whose report names exactly one obvious change, inside the files the branch changed, that resolves it.
+A finding that does not block, whose report names exactly one obvious change, inside the files the branch changed, that resolves it, and that the fix pass confirms against its cited evidence rather than drops.
 _Avoid_: Trivial finding, quick fix, nit
 
 **Hot spot**:

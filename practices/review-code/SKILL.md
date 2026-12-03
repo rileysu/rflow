@@ -7,7 +7,7 @@ description: "Review code. Use when reviewing a branch, a pull request, work in 
 
 # Review Code
 
-A review asks questions about the quality of a scope of a codebase. One reviewer answers every question asked in one context, so the scope and its context load once per review (ADR 0002, `docs/adr/0002-how-code-review-splits-its-agents.md`). A scope can pass one question while failing another, so the report keeps a section per question.
+A review asks questions about the quality of a scope of a codebase. One reviewer answers every question asked in one context, so the scope and its context load once per review rather than once per question. A scope can pass one question while failing another, so the report keeps a section per question.
 
 ## Definitions
 
