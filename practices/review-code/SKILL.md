@@ -3,11 +3,11 @@ name: review-code
 description: "Review code. Use when reviewing a branch, a pull request, work in progress, the changes since a fixed point or a list of files, for standards, design, spec, bugs or doc drift."
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/code-review/SKILL.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies the file, adds the Bug and Doc drift questions and a scope given as a list of files, and leaves out agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/code-review/SKILL.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies the file, adds the Bug and Doc drift questions and a scope given as a list of files, asks every question through one reviewer at a signal bar the caller sets, and leaves out agents/openai.yaml. -->
 
 # Review Code
 
-A review asks questions about the quality of a scope of a codebase. A scope can pass one question while failing another, so each question gets its own subagent and report.
+A review asks questions about the quality of a scope of a codebase. One reviewer answers every question asked in one context, so the scope and its context load once per review (ADR 0002, `docs/adr/0002-how-code-review-splits-its-agents.md`). A scope can pass one question while failing another, so the report keeps a section per question.
 
 ## Definitions
 
@@ -19,9 +19,11 @@ The caller gives the scope either as git refs, covering the changes between them
 
 The caller can name which questions to ask. With no names, ask every question below that applies to the scope.
 
+The caller can name a signal bar, being which findings to report, such as by severity or by question, since the caller pays to act on every finding it gets. With no bar, report every finding.
+
 ## Routing
 
-Start one reviewer per question, all as foreground agents in the same turn, through the Agent tool with `subagent_type: "rflow:reviewer"`. Give each reviewer the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. The reviewer's definition holds how it reads the scope, its tools and its report format, so each brief fills `${CLAUDE_SKILL_DIR}/templates/agent-question.md` and adds nothing the definition already says.
+Start one reviewer per review, whatever questions it asks, as a foreground agent through the Agent tool with `subagent_type: "rflow:reviewer"`. Give it the model `${CLAUDE_PLUGIN_ROOT}/references/models.md` names for it. The reviewer's definition holds how it reads the scope, its tools and its report format, so its brief fills `${CLAUDE_SKILL_DIR}/templates/agent-review.md` with every question to ask and the signal bar, and adds nothing the definition already says.
 
 ## Questions
 
@@ -49,6 +51,6 @@ Doc drift asks whether a doc contradicts the code or another doc, or holds a fac
 
 ## Process
 
-1. Resolve the scope, the questions to ask, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope and each question to ask.
-2. Brief and start a reviewer for each question. Done when every reviewer's report is in.
-3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as its reviewer wrote them, and list a finding that several reviewers share once, naming every question that raised it. Done when each question asked has its section and each shared finding names its questions.
+1. Resolve the scope, the questions to ask, the signal bar, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope, each question to ask and the signal bar.
+2. Brief and start the reviewer. Done when its report is in.
+3. Return the reviewer's report as the review, with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as the reviewer wrote them, and list a finding that several questions raise once, naming every question that raised it. Done when each question asked has its section and each shared finding names its questions.
