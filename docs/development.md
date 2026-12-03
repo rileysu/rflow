@@ -15,6 +15,8 @@
 | Validate the Claude Code plugin | `claude plugin validate . --strict` |
 | Run the OpenCode plugin tests | `node --test` |
 | Try the flows from this checkout | `claude --plugin-dir .` |
+| Run the review eval suite in `evals/`, from a terminal since the first run asks to trust the plugin | `claude plugin eval . --scaffold --allow-tools Bash Edit Write --ablation none --judge-model sonnet --no-publish` |
+| Summarize a suite run as `evals/baseline.md` records it | `node evals/summarize.js evals/results/<timestamp>` |
 
 ## Standards
 
@@ -29,10 +31,12 @@
 | shellcheck | Directives in `tests/rflow.bats` | CI |
 | bats | `tests/rflow.bats` | CI |
 | `claude plugin validate --strict` | `.claude-plugin/plugin.json` | CI |
-| `node --test` | `tests/opencode.test.js` | CI |
+| `node --test` | `tests/opencode.test.js`, `tests/evals.test.js` | CI |
 
 ## Verifying a change
 
 - Script tests live in `tests/rflow.bats`, where `setup` builds a repo with a bare remote and a fake `gh`. Copy an existing `@test` that calls the same command.
 - OpenCode plugin tests live in `tests/opencode.test.js` and call the plugin's `setup` with a fake `ctx`.
+- The review eval suite tests flow prose by running it (ADR 0001). Its fixture in `evals/fixture/` is a seeded branch with one defect per review question and 3 decoys, which `tests/evals.test.js` checks, and each case's graders name the defects and decoys.
+- A change to `practices/review-code`, `agents/reviewer.md` or the review loop of `flows/implement` runs the suite and compares its summary with `evals/baseline.md`. The suite runs only locally, since every case run is a paid model run, and the Cost column of `evals/baseline.md` holds what each case run costs. Add `--max-cost-usd <usd>` to cap a run.
 - Before pushing, run the shellcheck, bats, validate and `node --test` rows of Commands. CI in `.github/workflows/ci.yml` runs the same four on ubuntu-24.04, with shellcheck pinned to 0.11.0, bats to 1.13.0 and Claude Code to 2.1.300.
