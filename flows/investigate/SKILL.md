@@ -15,11 +15,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT
 
 ## Leads
 
-A bug report holds one lead, or several numbered leads as the Reports section of tickets.md describes. Investigate diagnoses every lead in turn in this one session and shapes the fixes of several leads as one spec, so a report costs one session and the fixes that share code are planned together.
+A bug report holds one lead, or several numbered leads as the Reports section of tickets.md describes. Investigate diagnoses every lead in turn in this one session and shapes the fixes of several leads that reach a fix as one spec, so a report costs one session and the fixes that share code are planned together.
 
 A lead outgrows the session when finishing its diagnosis would leave too little context for the leads after it, or when it waits on something only the user can provide later. Such a lead is split off as its own bug Report carrying its evidence so far, with the reason told to the user, so the leads that remain still reach a fix.
 
-A lead whose diagnosis shows no broken behaviour has no fix to shape, so it is left out with the evidence that showed it, and the Left out section of the report's resolution comment names it with that evidence.
+A lead whose diagnosis shows no broken behaviour has no fix to shape, so it is left out with the evidence that showed it.
 
 ## Resolving
 
@@ -37,7 +37,7 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 3. Remove every `[DEBUG-...]` log and throwaway harness. Done when `git status` shows only domain doc changes.
 
-4. Shape the fix of a report with one lead as one Implementation ticket when one fresh context can finish it, and as a spec otherwise, and the fixes of a report with several leads as Leads describes. Each fix carries its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams, each lead split off and each lead left out.
+4. Shape a single fix as one Implementation ticket when one fresh context can finish it, and as a spec otherwise, and several fixes as Leads describes. Each fix carries its own minimised repro, confirmed hypothesis and regression test seam. Manual work that only the user can do becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes. Done when the user approves the shape, tickets, Tasks, seams, each lead split off and each lead left out.
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request. Done when `rflow:finish` reports the docs pull request or that it shipped nothing.
 

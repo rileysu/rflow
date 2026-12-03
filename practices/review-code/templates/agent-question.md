@@ -21,7 +21,7 @@
 
 1. <finding>
    - Severity: Blocker | High | Low
-   - Evidence: <file>:<line>, <the quote or command output the question asks for>
+   - Evidence: <file>:<line>, <the evidence the question asks for>
    - Sources: <the guideline, spec line or file the finding rests on>
    - Fix: <the one change that resolves it, only when the reviewer's definition gives the finding a `Fix`, and otherwise leave this line out>
 ```
