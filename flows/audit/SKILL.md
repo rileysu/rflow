@@ -31,7 +31,7 @@ The audit files no lead the tracker already holds, being one that matches, by co
 
 ## Reports
 
-The audit publishes the picks in the current repo, split into at most two Reports by the audit's rule in the Reports section of `tickets.md`. A Bug pick claims broken behaviour, and a Design or Doc drift pick does not.
+The audit publishes the picks in the current repo, split into at most two Reports by the audit's rule in the Reports section of `tickets.md`. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
 
 Each lead carries the finding as the reviewer wrote it, so that the session that takes the Report up only has to re-read the cited files. Its Evidence entry gives its severity, its file and line at the ref Scope names, and its sources.
 

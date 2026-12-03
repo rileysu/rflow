@@ -51,4 +51,4 @@ Doc drift asks whether a doc contradicts the code or another doc, or holds a fac
 
 1. Resolve the scope, the questions to ask, and the artifacts used to design the scope if they exist. Ask the user only about ambiguity you cannot resolve yourself. Done when you can name the scope and each question to ask.
 2. Brief and start a reviewer for each question. Done when every reviewer's report is in.
-3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as its reviewer wrote them, and list a finding two reviewers share once. Done when each question asked has its section.
+3. Combine the findings into one report with a `## <question>` section for each question asked, holding its findings. Keep each finding's severity, evidence, sources and `Fix` as its reviewer wrote them, and list a finding that several reviewers share once, naming every question that raised it. Done when each question asked has its section and each shared finding names its questions.
