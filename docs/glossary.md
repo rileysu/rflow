@@ -17,12 +17,16 @@ The program that runs the flows, being Claude Code or OpenCode.
 _Avoid_: Host, runtime, client, agent
 
 **Audit**:
-A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker as at most one bug Report and one request Report.
+A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker as one Report per problem, held in a Batch.
 _Avoid_: Sweep, survey, scan
 
 **Retro**:
-A flow that reads the current session for moments where the agent struggled and logs the environment fixes the user picks to the issue tracker.
+A flow that reads the current session for moments where the agent struggled and logs the environment fixes the user picks to the issue tracker as one Report per problem, held in a Batch.
 _Avoid_: Retrospective, postmortem, session review
+
+**Batch**:
+A parent issue, labelled `type:batch`, that holds the Reports one audit or retro filed together in one repo, so that one session can take them all up with a fresh context for each Report.
+_Avoid_: Audit parent, epic, tracking issue, meta bug
 
 **Environment**:
 The docs, steering files, automated checks and tools an agent works with in a repo, apart from the product code a session changes.
