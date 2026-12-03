@@ -17,7 +17,7 @@ The program that runs the flows, being Claude Code or OpenCode.
 _Avoid_: Host, runtime, client, agent
 
 **Audit**:
-A flow that sweeps a scope of the repo for findings and logs the ones the user picks to the issue tracker.
+A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker as at most one bug Report and one request Report.
 _Avoid_: Sweep, survey, scan
 
 **Retro**:
@@ -31,6 +31,10 @@ _Avoid_: Setup, tooling, harness
 **Finding**:
 One problem a reviewer reports in an audit or a code review, or a retro reports from a session, carrying a location, a severity and the evidence its question demands.
 _Avoid_: Issue, problem, defect
+
+**Review question**:
+One aspect of a scope that a code review or an audit asks one reviewer to judge, being Standards, Design, Spec, Bug or Doc drift, each defined once in the review-code practice.
+_Avoid_: Check, lens, category
 
 **Blocking finding**:
 A finding the implement flow must fix before it ships the branch, being a hard violation of a documented standard, a spec line the branch misses, any finding rated Blocker, or a finding the user picks to fix.
