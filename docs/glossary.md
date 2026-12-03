@@ -44,6 +44,10 @@ _Avoid_: Must-fix
 A finding that does not block, whose report names exactly one obvious change, inside the files the branch changed, that resolves it.
 _Avoid_: Trivial finding, quick fix, nit
 
+**Review round**:
+One code review in the implement flow's loop and the fix pass that follows it, where the first round reviews the whole branch and each later round reviews only the commits of the fix pass before it.
+_Avoid_: Iteration, pass, cycle
+
 **Hot spot**:
 A file among those changed most often in recent history, and the default scope of an audit.
 _Avoid_: Churn, busy file
