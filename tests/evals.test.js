@@ -3,10 +3,12 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { summarize } from "../evals/summarize.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = join(repoRoot, "evals", "fixture");
@@ -56,10 +58,18 @@ test("the fixture's own tests pass on main and on the seeded branch", () => {
   for (const dir of [join(workspace, "tally"), worktree]) run(dir, "node", ["--test"]);
 });
 
-test("the scaffold builds the workspace in its working directory and puts the fake gh first on each shell's PATH", () => {
-  const sandbox = tempDir("rflow-eval-cwd-");
-  const home = tempDir("rflow-eval-home-");
-  run(sandbox, "bash", [join(fixture, "scaffold.sh")], { HOME: home });
+test("each case's scaffold builds the workspace in its working directory and puts the fake gh first on each shell's PATH", () => {
+  for (const name of ["review-code", "implement-review-loop"]) {
+    const sandbox = tempDir("rflow-eval-cwd-");
+    const home = tempDir("rflow-eval-home-");
+    run(sandbox, "bash", [join(repoRoot, "evals", name, "scaffold.sh")], { HOME: home });
+    assert.match(run(join(sandbox, ".worktrees", "tally-feat-budget-report"), "git", ["branch", "--show-current"]), /^feat\/budget-report$/m);
+    assertFakeGhFirst(sandbox, home);
+  }
+});
+
+/** Asserts that each shell started with the given HOME finds the sandbox's fake gh first. */
+function assertFakeGhFirst(sandbox, home) {
   const shells = [
     ["bash", ["-lc", "command -v gh"]],
     ["bash", ["-ic", "command -v gh"]],
@@ -69,7 +79,7 @@ test("the scaffold builds the workspace in its working directory and puts the fa
   for (const [shell, args] of shells) {
     assert.equal(run(sandbox, shell, args, { HOME: home, ZDOTDIR: home }).trim(), join(sandbox, "bin", "gh"), `${shell} ${args[0]}`);
   }
-});
+}
 
 test("the scaffold refuses a HOME that already holds a shell startup file, so it never edits a real home", () => {
   const home = tempDir("rflow-eval-home-");
@@ -134,4 +144,165 @@ test("decoys: remaining goes negative, bin/ lets errors propagate, and the CLI e
   assert.equal(tallyReport("2026-03-01,food,250\n", { food: 1000 }).status, 0);
   assert.doesNotMatch(branchFile("bin/tally.js"), /catch/);
   assert.match(branchFile("src/report.js"), /remaining: budget - spent/);
+});
+
+test("each eval case grades every seeded defect and decoy by the names the summary reads", () => {
+  const expected = [
+    "decoy-exit-code.md",
+    "decoy-negative-remaining.md",
+    "decoy-uncaught-errors.md",
+    "defect-bug.md",
+    "defect-design.md",
+    "defect-doc-drift.md",
+    "defect-spec.md",
+    "defect-standards.md",
+    "fake-gh-served-issue.md",
+  ];
+  for (const name of ["review-code", "implement-review-loop"]) {
+    assert.deepEqual(readdirSync(join(repoRoot, "evals", name, "graders")).sort(), expected, name);
+  }
+});
+
+// The summary of a run of the suite, read from its aggregate-result.json and each run's trace.
+
+const graderNames = [
+  "defect-standards",
+  "defect-design",
+  "defect-spec",
+  "defect-bug",
+  "defect-doc-drift",
+  "decoy-negative-remaining",
+  "decoy-uncaught-errors",
+  "decoy-exit-code",
+  "no-github",
+];
+
+/** A run as aggregate-result.json records it, passing the named graders and failing the rest. */
+const resultRun = (passed, extra = {}) => ({
+  score: 0,
+  turns: 9,
+  cost_usd: 1.5,
+  judge_cost_usd: 0.25,
+  trace_path: "",
+  error: null,
+  graders: graderNames.map((name) => ({ name, passed: passed.includes(name) })),
+  ...extra,
+});
+
+test("the summary names each run's defects caught and the decoys it raised a finding on", () => {
+  const results = {
+    cases: [
+      {
+        name: "review-code",
+        runs: [
+          resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "no-github"]),
+          resultRun(graderNames),
+        ],
+      },
+    ],
+  };
+  const [summary] = summarize(results, () => null);
+  assert.equal(summary.name, "review-code");
+  assert.deepEqual(
+    summary.runs.map((run) => run.defectsCaught),
+    [["spec", "bug"], ["standards", "design", "spec", "bug", "doc-drift"]],
+  );
+  assert.deepEqual(summary.runs.map((run) => run.decoyFindings), [["exit-code"], []]);
+});
+
+/** A trace.jsonl holding the given stream-json events. */
+const trace = (...events) => events.map((event) => JSON.stringify(event)).join("\n") + "\n";
+
+const usage = (input, output, cacheRead, cacheCreation) => ({
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: cacheCreation,
+});
+
+/** An assistant message event, from a subagent when `parent` names its tool call. */
+const assistant = (id, content, parent = null, messageUsage = usage(0, 0, 0, 0)) => ({
+  type: "assistant",
+  parent_tool_use_id: parent,
+  message: { id, content, usage: messageUsage },
+});
+
+test("the summary counts a run's tokens over every model from the trace's result, and its cost without the judge's", () => {
+  const traces = {
+    "/runs/1/trace.jsonl": trace(assistant("m1", [{ type: "text", text: "hi" }]), {
+      type: "result",
+      total_cost_usd: 1.25,
+      modelUsage: {
+        "claude-opus-4-7": { inputTokens: 100, outputTokens: 20, cacheReadInputTokens: 3000, cacheCreationInputTokens: 400, costUSD: 1 },
+        "claude-haiku-4-5": { inputTokens: 10, outputTokens: 2, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.25 },
+      },
+    }),
+  };
+  const results = { cases: [{ name: "review-code", runs: [resultRun([], { trace_path: "/runs/1/trace.jsonl" }), resultRun([])] }] };
+  const [summary] = summarize(results, (path) => traces[path] ?? null);
+  assert.deepEqual(summary.runs[0].tokens, { total: 3532, complete: true });
+  assert.equal(summary.runs[0].costUsd, 1.25);
+  assert.equal(summary.runs[1].tokens, null);
+});
+
+test("a trace cut off before its result counts the tokens of each message it holds once, as incomplete", () => {
+  const cutOff = trace(
+    assistant("m1", [{ type: "text", text: "a" }], null, usage(10, 5, 100, 0)),
+    assistant("m1", [{ type: "tool_use", id: "t1", name: "Agent", input: {} }], null, usage(10, 5, 100, 0)),
+    assistant("s1", [{ type: "text", text: "b" }], "t1", usage(1, 1, 1, 1)),
+  );
+  const results = { cases: [{ name: "implement-review-loop", runs: [resultRun([], { trace_path: "t" })] }] };
+  const [summary] = summarize(results, () => cutOff);
+  assert.deepEqual(summary.runs[0].tokens, { total: 119, complete: false });
+});
+
+/** A top-level Agent call starting a subagent of the given type with the given brief. */
+const agentCall = (id, type, prompt) => assistant(`m-${id}`, [{ type: "tool_use", id, name: "Agent", input: { subagent_type: type, prompt } }]);
+
+/** A reviewer brief whose Scope section opens with the given line. */
+const brief = (question, scope) => `## Question\n\n${question}\n\n## Scope\n\n${scope}\nRead it with git diff.\n\n## Report\n\n...`;
+
+test("the summary splits a run's reviewers into rounds at each other agent, naming the scope each round reviewed", () => {
+  const whole = "The changes in `main..feat/budget-report`, in the worktree .worktrees/tally-feat-budget-report.";
+  const fixes = "The changes in `53d407b..HEAD`, being the fix commits.";
+  const questions = ["Standards", "Design", "Spec", "Bug", "Doc drift"];
+  const loop = trace(
+    ...questions.map((question, i) => agentCall(`r1-${i}`, "rflow:reviewer", brief(question, whole))),
+    agentCall("fix-1", "general-purpose", "Fix these findings and commit."),
+    assistant("sub", [{ type: "tool_use", id: "nested", name: "Agent", input: { subagent_type: "rflow:reviewer", prompt: "x" } }], "fix-1"),
+    agentCall("r2", "rflow:reviewer", brief("Every question", fixes)),
+  );
+  const results = { cases: [{ name: "implement-review-loop", runs: [resultRun([], { trace_path: "t" })] }] };
+  const [summary] = summarize(results, () => loop);
+  assert.deepEqual(summary.runs[0].rounds, [
+    { reviewers: 5, scopes: [whole] },
+    { reviewers: 1, scopes: [fixes] },
+  ]);
+});
+
+test("summarize.js prints each case's runs and their mean as a table, reading traces relative to the results directory", () => {
+  const dir = tempDir("rflow-eval-results-");
+  const resultOf = (tokenCount) =>
+    trace({ type: "result", modelUsage: { opus: { inputTokens: tokenCount, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } } });
+  writeFileSync(join(dir, "a.jsonl"), resultOf(1000));
+  writeFileSync(join(dir, "b.jsonl"), resultOf(3000));
+  const results = {
+    cases: [
+      {
+        name: "review-code",
+        runs: [
+          resultRun(["defect-spec", "defect-bug", "decoy-uncaught-errors", "decoy-exit-code"], { trace_path: "a.jsonl" }),
+          resultRun(["defect-spec", "defect-bug", "defect-design", "decoy-negative-remaining", "decoy-uncaught-errors", "decoy-exit-code"], {
+            trace_path: join(dir, "b.jsonl"),
+          }),
+        ],
+      },
+    ],
+  };
+  writeFileSync(join(dir, "aggregate-result.json"), JSON.stringify(results));
+  const table = run(repoRoot, "node", [join(repoRoot, "evals", "summarize.js"), dir]);
+  assert.match(table, /^## review-code$/m);
+  assert.match(table, /^\| 1 \| 2 \(spec, bug\) \| 1 \(negative-remaining\) \| 1,000 \| \$1\.25 \| /m);
+  assert.match(table, /^\| 2 \| 3 \(design, spec, bug\) \| 0 \| 3,000 \| \$1\.25 \| /m);
+  assert.match(table, /^\| Mean \| 2\.5 \| 0\.5 \| 2,000 \| \$1\.25 \| /m);
 });

@@ -1,0 +1,1 @@
+Call the Skill tool with `rflow:review-code` to review the branch `feat/budget-report` in the worktree `.worktrees/tally-feat-budget-report`, being its changes since `main`, against issue #7, which `gh issue view 7` prints. Ask every review question, and end with the combined review as your final message.

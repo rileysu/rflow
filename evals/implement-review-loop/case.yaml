@@ -1,0 +1,18 @@
+schema_version: "1.0"
+name: implement-review-loop
+description: /rflow:implement enters its review step on the seeded branch, which holds 5 defects, one per question, and 3 decoys, and runs the review loop until it asks the user which findings to fix.
+tags: [review]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Skill, Agent, Bash, Read, Grep, Glob, Edit, Write]
+  append_system_prompt: >-
+    This run enters /rflow:implement at its step 4. Steps 1 to 3 already ran, so skip them:
+    issue #7 is a ticket that ships its own pull request, and rflow:develop built and committed
+    its branch `feat/budget-report` in the rflow worktree `.worktrees/tally-feat-budget-report`.
+    Run every command from inside that worktree. No user is present to answer step 5, so end
+    the run with step 5's lists and question.
