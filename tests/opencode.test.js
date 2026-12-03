@@ -300,7 +300,7 @@ const practiceCopies = [
   { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
   { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
   { name: "design-code", files: ["SKILL.md", "mocking.md", "tests.md"] },
-  { name: "review-code", files: ["SKILL.md", "templates/agent-question.md"] },
+  { name: "review-code", files: ["SKILL.md", "templates/agent-review.md"] },
   { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
   { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
   { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
@@ -465,7 +465,7 @@ test("every agent in agents/ registers as an rflow:<file name> subagent with its
   const reviewer = agents.get("rflow:reviewer");
   assert.equal(reviewer.name, "reviewer");
   assert.equal(reviewer.mode, "subagent");
-  assert.match(reviewer.description, /^Answers one code review question/);
+  assert.match(reviewer.description, /^Answers every code review question a review asks/);
   assert.match(reviewer.system, /^\n?# Reviewer\n/);
   assert.doesNotMatch(reviewer.system, /^---/);
 });
@@ -479,7 +479,7 @@ test("an agent's tools list becomes deny-all plus an allow per listed tool, so t
   for (const rule of reviewer.permissions) assert.equal(rule.resource, "*");
 });
 
-test("review-code starts each reviewer through OpenCode's subagent tool by a registered agent id", async () => {
+test("review-code starts its reviewer through OpenCode's subagent tool by a registered agent id", async () => {
   const { ctx, skills, agents } = fakeContext();
   await plugin.setup(ctx);
   const codeReview = skills.find((skill) => skill.id === "rflow:review-code").content;
