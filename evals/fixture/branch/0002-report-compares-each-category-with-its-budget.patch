@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tally Dev <dev@tally.test>
+Date: Mon, 2 Mar 2026 11:00:00 +0000
+Subject: [PATCH 2/3] report compares each category with its budget
+
+Ticket: #7
+---
+ src/report.js       | 28 ++++++++++++++++++++++++++++
+ test/report.test.js | 19 +++++++++++++++++++
+ 2 files changed, 47 insertions(+)
+ create mode 100644 src/report.js
+ create mode 100644 test/report.test.js
+
+diff --git a/src/report.js b/src/report.js
+new file mode 100644
+index 0000000..671ecdb
+--- /dev/null
++++ b/src/report.js
+@@ -0,0 +1,28 @@
++/**
++ * One category's spending against its budget, in integer cents.
++ * @typedef {{ category: string, spent: number, budget: number, remaining: number, over: boolean }} Row
++ */
++
++/**
++ * Builds the budget report, one row per category in the budgets.
++ * @param {import("./ledger.js").Entry[]} entries the ledger's entries
++ * @param {Record<string, number>} budgets each category's budget in integer cents
++ * @returns {Row[]} the rows sorted by category name
++ */
++export function report(entries, budgets) {
++  const spentBy = {};
++  for (const entry of entries) {
++    spentBy[entry.category] = (spentBy[entry.category] ?? 0) + entry.cents;
++  }
++  return Object.keys(budgets)
++    .sort()
++    .map((category) => {
++      const spent = spentBy[category] ?? 0;
++      const budget = budgets[category];
++      return { category, spent, budget, remaining: budget - spent, over: isOver(spent, budget) };
++    });
++}
++
++export function isOver(spent, budget) {
++  return spent > budget;
++}
+diff --git a/test/report.test.js b/test/report.test.js
+new file mode 100644
+index 0000000..96d9334
+--- /dev/null
++++ b/test/report.test.js
+@@ -0,0 +1,19 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { parseLedger } from "../src/ledger.js";
++import { isOver, report } from "../src/report.js";
++
++const entries = parseLedger("2026-03-01,food,1250\n2026-03-02,food,9000\n2026-03-03,rent,90000");
++
++test("report gives each budgeted category its spending, sorted by category name", () => {
++  assert.deepEqual(report(entries, { rent: 90000, food: 10000, travel: 5000 }), [
++    { category: "food", spent: 10250, budget: 10000, remaining: -250, over: true },
++    { category: "rent", spent: 90000, budget: 90000, remaining: 0, over: false },
++    { category: "travel", spent: 0, budget: 5000, remaining: 5000, over: false },
++  ]);
++});
++
++test("a category is over budget only when it spends more than its budget", () => {
++  assert.equal(isOver(10001, 10000), true);
++  assert.equal(isOver(10000, 10000), false);
++});

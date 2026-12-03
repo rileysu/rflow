@@ -1,0 +1,233 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tally Dev <dev@tally.test>
+Date: Sun, 1 Mar 2026 10:00:00 +0000
+Subject: [PATCH] tally summarises a ledger by category
+
+---
+ README.md           | 11 +++++++++++
+ bin/tally.js        | 15 +++++++++++++++
+ docs/development.md | 19 +++++++++++++++++++
+ docs/format.md      |  9 +++++++++
+ models.json         | 13 +++++++++++++
+ package.json        |  7 +++++++
+ src/ledger.js       | 33 +++++++++++++++++++++++++++++++++
+ src/money.js        | 10 ++++++++++
+ test/ledger.test.js | 19 +++++++++++++++++++
+ test/money.test.js  |  9 +++++++++
+ 10 files changed, 145 insertions(+)
+ create mode 100644 README.md
+ create mode 100755 bin/tally.js
+ create mode 100644 docs/development.md
+ create mode 100644 docs/format.md
+ create mode 100644 models.json
+ create mode 100644 package.json
+ create mode 100644 src/ledger.js
+ create mode 100644 src/money.js
+ create mode 100644 test/ledger.test.js
+ create mode 100644 test/money.test.js
+
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..c48ed68
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,11 @@
++# tally
++
++tally reads a ledger of spending and prints what each category spent.
++
++## Usage
++
++```sh
++node bin/tally.js summary ledger.csv
++```
++
++`summary` prints one line per category with the total it spent, sorted by category name. The ledger format lives in [docs/format.md](docs/format.md), and how to work on tally lives in [docs/development.md](docs/development.md).
+diff --git a/bin/tally.js b/bin/tally.js
+new file mode 100755
+index 0000000..ac39d3b
+--- /dev/null
++++ b/bin/tally.js
+@@ -0,0 +1,15 @@
++#!/usr/bin/env node
++import { readFileSync } from "node:fs";
++import { parseLedger, totalsByCategory } from "../src/ledger.js";
++import { formatCents } from "../src/money.js";
++
++const [command, ...args] = process.argv.slice(2);
++
++if (command === "summary") {
++  const totals = totalsByCategory(parseLedger(readFileSync(args[0], "utf8")));
++  for (const category of Object.keys(totals).sort()) {
++    console.log(`${category.padEnd(12)} ${formatCents(totals[category])}`);
++  }
++} else {
++  throw new Error(`unknown command "${command}"; try: tally summary <ledger.csv>`);
++}
+diff --git a/docs/development.md b/docs/development.md
+new file mode 100644
+index 0000000..cc12295
+--- /dev/null
++++ b/docs/development.md
+@@ -0,0 +1,19 @@
++# Development
++
++## Commands
++
++| Purpose | Command |
++| --- | --- |
++| Run the tests | `node --test` |
++| Try the CLI | `node bin/tally.js summary <ledger.csv>` |
++
++## Standards
++
++- Amounts are integer cents everywhere in `src/`, and only `formatCents` in `src/money.js` turns them into text.
++- Every function exported from `src/` has a JSDoc comment that names its parameters and its return value.
++- Modules in `src/` are pure, and only `bin/` reads files, arguments or the environment.
++- `bin/` lets errors propagate, so that Node prints them and exits 1, and never catches them.
++
++## Enforced by tooling
++
++Nothing yet, so reviewers check every standard above.
+diff --git a/docs/format.md b/docs/format.md
+new file mode 100644
+index 0000000..479a799
+--- /dev/null
++++ b/docs/format.md
+@@ -0,0 +1,9 @@
++# Ledger format
++
++A ledger is a text file with one entry per line, as `date,category,cents`.
++
++- `date` is an ISO date such as `2026-03-14`.
++- `category` is a name such as `food` or `rent`, matched exactly.
++- `cents` is the amount spent in integer cents, so `1250` is $12.50.
++
++Blank lines are skipped, and the file has no header line.
+diff --git a/models.json b/models.json
+new file mode 100644
+index 0000000..4750ae7
+--- /dev/null
++++ b/models.json
+@@ -0,0 +1,13 @@
++{
++  "tiers": {
++    "fast": {
++      "claude": "haiku"
++    },
++    "standard": {
++      "claude": "sonnet"
++    },
++    "deep": {
++      "claude": "opus"
++    }
++  }
++}
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..8826bc8
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,7 @@
++{
++  "name": "tally",
++  "version": "0.1.0",
++  "private": true,
++  "type": "module",
++  "bin": { "tally": "bin/tally.js" }
++}
+diff --git a/src/ledger.js b/src/ledger.js
+new file mode 100644
+index 0000000..09c8e40
+--- /dev/null
++++ b/src/ledger.js
+@@ -0,0 +1,33 @@
++/**
++ * One line of a ledger.
++ * @typedef {{ date: string, category: string, cents: number }} Entry
++ */
++
++/**
++ * Parses ledger text, one `date,category,cents` entry per line, skipping blank lines.
++ * @param {string} text the ledger file's contents
++ * @returns {Entry[]} the entries in file order
++ */
++export function parseLedger(text) {
++  return text
++    .split("\n")
++    .map((line) => line.trim())
++    .filter((line) => line !== "")
++    .map((line) => {
++      const [date, category, cents] = line.split(",");
++      const amount = Number(cents);
++      if (!Number.isInteger(amount)) throw new Error(`ledger line "${line}" has no integer cents`);
++      return { date, category, cents: amount };
++    });
++}
++
++/**
++ * Sums the entries of each category.
++ * @param {Entry[]} entries the entries to sum
++ * @returns {Record<string, number>} each category's total in integer cents
++ */
++export function totalsByCategory(entries) {
++  const totals = {};
++  for (const { category, cents } of entries) totals[category] = (totals[category] ?? 0) + cents;
++  return totals;
++}
+diff --git a/src/money.js b/src/money.js
+new file mode 100644
+index 0000000..bce15f0
+--- /dev/null
++++ b/src/money.js
+@@ -0,0 +1,10 @@
++/**
++ * Formats non-negative integer cents as dollars with two decimals, eg 1234 as $12.34.
++ * @param {number} cents the amount in integer cents
++ * @returns {string} the amount in dollars
++ */
++export function formatCents(cents) {
++  const dollars = Math.floor(cents / 100);
++  const rest = String(cents % 100).padStart(2, "0");
++  return `$${dollars}.${rest}`;
++}
+diff --git a/test/ledger.test.js b/test/ledger.test.js
+new file mode 100644
+index 0000000..4c72798
+--- /dev/null
++++ b/test/ledger.test.js
+@@ -0,0 +1,19 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { parseLedger, totalsByCategory } from "../src/ledger.js";
++
++test("parseLedger reads one entry per line and skips blank lines", () => {
++  assert.deepEqual(parseLedger("2026-03-01,food,1250\n\n2026-03-02,rent,90000\n"), [
++    { date: "2026-03-01", category: "food", cents: 1250 },
++    { date: "2026-03-02", category: "rent", cents: 90000 },
++  ]);
++});
++
++test("parseLedger rejects a line without integer cents", () => {
++  assert.throws(() => parseLedger("2026-03-01,food,12.50"), /no integer cents/);
++});
++
++test("totalsByCategory sums each category", () => {
++  const entries = parseLedger("2026-03-01,food,1250\n2026-03-02,food,750\n2026-03-02,rent,90000");
++  assert.deepEqual(totalsByCategory(entries), { food: 2000, rent: 90000 });
++});
+diff --git a/test/money.test.js b/test/money.test.js
+new file mode 100644
+index 0000000..9bd3a6a
+--- /dev/null
++++ b/test/money.test.js
+@@ -0,0 +1,9 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { formatCents } from "../src/money.js";
++
++test("formatCents prints dollars with two decimals", () => {
++  assert.equal(formatCents(1234), "$12.34");
++  assert.equal(formatCents(5), "$0.05");
++  assert.equal(formatCents(0), "$0.00");
++});
