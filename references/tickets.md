@@ -61,6 +61,6 @@ An audit or retro files its picks in one repo as Batches, one per report label. 
 - The audit files each pick that claims broken behaviour in one `report:bug` Batch and each other pick in one `report:request` Batch, both in the current repo.
 - The retro files its picks as one `report:bug` Batch and one `report:request` Batch per owning repo, so a pick whose fix lands in another repo goes to a Batch in that repo.
 
-A flow resolves a Batch line by ticking it, `- [x]`, with a link to the ticket or spec it became, or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked.
+A flow resolves a Batch line by ticking it, `- [x]`, with a link to the ticket or spec it became, or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked, and a flow run on an open Batch offers only its unticked lines.
 
 The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and line number. That flow substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.

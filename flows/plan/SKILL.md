@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Plan work already decided in a docs worktree by grilling how to build it, recording glossary terms and ADRs, then publish it as a spec with tickets or as one ticket, and finish.
-argument-hint: <what to build | file path | issue>
+argument-hint: <what to build | file path | issue | batch and finding number>
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Topic
 
-The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link or an issue, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
+The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch and a finding number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
+
+A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another. A Batch with no finding number lists its unticked lines and asks the user for one. The finding number is the line's place among the Batch's checklist lines, counting ticked ones.
 
 ## Reports
 
@@ -23,7 +25,7 @@ Anything worth keeping that falls outside the topic can become a Report. Offer o
 
 ## Resolving
 
-Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins.
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. A Batch is not claimed, since its other lines stay open. The topic's Batch line is resolved through `rflow:resolve-ticket` once its work is published, or once the grill shows it needs no work.
 
 ## Process
 
@@ -36,3 +38,5 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
 5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.
+
+6. Resolve the topic when it is a Batch line, as Resolving describes, ticking the line with a link to the spec or ticket that resolves it or with the reason it needs no work. Done when the line reads `- [x]`, and the Batch is closed once no line is open.
