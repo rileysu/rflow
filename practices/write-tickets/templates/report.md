@@ -4,7 +4,7 @@
 
 ## Evidence
 
-<the evidence already at hand, being its commands, output and quoted moments, its file and line pinned to the ref it was read at when it has one, and its severity and sources when the reporter gave them>
+<the evidence already at hand, being its commands, output, quoted moments and file and line, and its severity and sources when the reporter gave them>
 
 ## Proposed fix
 

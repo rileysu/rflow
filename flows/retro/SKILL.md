@@ -1,10 +1,10 @@
 ---
 name: retro
-description: Read the current session for moments where the agent struggled, then publish the environment fixes the user picks as Reports under one Batch per report label and owning repo, or as a lone Report when a label has one pick.
+description: Read the current session for moments where the agent struggled, then publish the environment fixes the user picks as Reports under one Batch per report label and owning repo, or as a lone Report when a label has one Report.
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/retro/SKILL.md at 255351f. MIT License, Copyright (c) 2026 Matt Pocock. rflow reads only the current session, including its compacted and subagent turns from the saved transcript, folds the seven categories into six ordered by how often primary sources find each behind a failed session, points to the docs reference in place of the Files and Implementation vs Review sections, has each candidate quote its moment and pass the could-find and would-look test, matches the pick list against known issues, publishes the picks as Reports under a Batch per report label in the repo that owns each fix, or as a lone Report for a label with one pick, leaves a fix no repo owns to the user, and leaves out the writing-for-agents call and agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/retro/SKILL.md at 255351f. MIT License, Copyright (c) 2026 Matt Pocock. rflow reads only the current session, including its compacted and subagent turns from the saved transcript, folds the seven categories into six ordered by how often primary sources find each behind a failed session, points to the docs reference in place of the Files and Implementation vs Review sections, has each candidate quote its moment and pass the could-find and would-look test, matches the pick list against known issues, publishes the picks as Reports under a Batch per report label in the repo that owns each fix, or as a lone Report for a label with one Report, leaves a fix no repo owns to the user, and leaves out the writing-for-agents call and agents/openai.yaml. -->
 
 # Retro
 

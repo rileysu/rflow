@@ -1,11 +1,11 @@
 ---
 name: audit
-description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as Reports under one Batch per report label, or as a lone Report when a label has one pick.
+description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as Reports under one Batch per report label, or as a lone Report when a label has one Report.
 argument-hint: "[path, area or git ref]"
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, moves the Explore questions and the deletion test to rflow:design-code, asks them through the Design question of rflow:review-code, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Reports under a Batch per report label, or as a lone Report when a label has one pick. -->
+<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, moves the Explore questions and the deletion test to rflow:design-code, asks them through the Design question of rflow:review-code, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Reports under a Batch per report label, or as a lone Report when a label has one Report. -->
 
 # Audit
 
@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-The reviewer reads the scope's files as they stand in the current checkout, while a Report outlives it, so every finding's evidence names the ref it was read at. The ref is the commit the checkout is at, named as the working tree on top of that commit when any of the scope's files has uncommitted changes, so a finding's file and line still say what they were read at.
+The reviewer reads the scope's files as they stand in the current checkout, so the ref a finding was read at is the commit the checkout is at, named as the working tree on top of that commit when any of the scope's files has uncommitted changes.
 
 ## Questions
 
