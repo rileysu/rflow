@@ -576,7 +576,7 @@ checks=none" ]
   has "checks=none"
 }
 
-@test "ship fails on a failed or cancelled check, printing the checks, and passes skipped ones" {
+@test "ship fails on a failed or cancelled check, printing the checks" {
   shippable
   for bucket in fail cancel; do
     rm -f "$CALLS"
@@ -587,6 +587,10 @@ checks=none" ]
     has "$bucket	test"
     lacks "checks="
   done
+}
+
+@test "ship passes when the only checks left are skipped" {
+  shippable
   export GH_CHECKS=skipping
   run rflow ship --title x --body-file "$BODY"
   [ "$status" -eq 0 ]
@@ -915,7 +919,7 @@ mergeable() {
   [ "$(git rev-parse HEAD)" = "$head" ]
 }
 
-@test "merge refuses uncommitted changes before merging, and a merge of another branch in progress, leaving both as they were" {
+@test "merge refuses uncommitted changes before merging, leaving them and HEAD as they were" {
   mergeable
   head=$(git rev-parse HEAD)
   echo wip >wip.txt
@@ -923,7 +927,12 @@ mergeable() {
   [ "$status" -eq 1 ]
   run ! git rev-parse --quiet --verify MERGE_HEAD
   [ -f wip.txt ]
-  rm wip.txt
+  [ "$(git rev-parse HEAD)" = "$head" ]
+}
+
+@test "merge refuses while a merge of another branch is in progress, leaving that merge as it was" {
+  mergeable
+  head=$(git rev-parse HEAD)
   commit "$DEV" z.txt
   git merge -q --no-ff --no-commit feat/y
   git -C "$MAIN" branch feat/z feat/y~1
@@ -1080,7 +1089,7 @@ label create -- needs triage" ]
   [[ $output != *aold* ]]
 }
 
-@test "hotspots takes the commit window, using the whole history when it is shorter, and the file count as arguments" {
+@test "hotspots takes the commit window and the file count as arguments" {
   change a
   change b
   change c
@@ -1091,6 +1100,13 @@ label create -- needs triage" ]
   run rflow hotspots 3 1
   [ "$status" -eq 0 ]
   [ "$output" = c ]
+}
+
+@test "hotspots uses the whole history when it is shorter than the window" {
+  change a
+  change b
+  change c
+  change c
   run rflow hotspots 50
   [ "$status" -eq 0 ]
   [ "$output" = $'c\na\nb\ninit.txt' ]
