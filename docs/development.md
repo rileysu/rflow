@@ -13,7 +13,7 @@
 | Run one script test | `bats tests/rflow.bats --filter '<test name>'` |
 | Lint the script and its tests | `shellcheck -x scripts/rflow tests/rflow.bats` |
 | Validate the Claude Code plugin | `claude plugin validate . --strict` |
-| Run the prose, OpenCode plugin and eval tests | `node --test` |
+| Run the prose, settings template, OpenCode plugin and eval tests | `node --test` |
 | Try the flows from this checkout | `claude --plugin-dir .` |
 | Run the review eval suite in `evals/`, from a terminal since the first run asks to trust the plugin | `claude plugin eval . --scaffold --allow-tools Bash Edit Write --ablation none --judge-model sonnet --no-publish --keep-temp --max-cost-usd 3` |
 | Run one case, after a failure or to compare one change | Add `--case <case name>`, eg `--case review-code-seeded-branch`, to the suite command, or `--case '<skill>*'` for every case of one skill |
@@ -36,12 +36,13 @@
 | shellcheck | Directives in `tests/rflow.bats` | CI |
 | bats | `tests/rflow.bats` | CI |
 | `claude plugin validate --strict` | `.claude-plugin/plugin.json` | CI |
-| `node --test` | `tests/prose.test.js`, `tests/opencode.test.js`, `tests/evals.test.js` | CI |
+| `node --test` | `tests/prose.test.js`, `tests/setup.test.js`, `tests/opencode.test.js`, `tests/evals.test.js` | CI |
 
 ## Verifying a change
 
 - Script tests live in `tests/rflow.bats`, where `setup` builds a repo with a bare remote and a fake `gh`. Copy an existing `@test` that calls the same command.
 - Prose tests live in `tests/prose.test.js` and check an invariant every skill, agent, reference or doc holds in either harness, reading each file from disk.
+- Settings template tests live in `tests/setup.test.js` and check the Claude Code settings that `rflow:setup` merges against the agents it serves and the marketplace it registers.
 - OpenCode plugin tests live in `tests/opencode.test.js` and call the plugin's `setup` with a fake `ctx`.
 - The review eval suite tests flow prose by running it (ADR 0001). Its fixture in `evals/fixture/` is a seeded branch with one defect per review question and 3 decoys, which `tests/evals.test.js` checks, and the graders of `evals/practices/review-code/seeded-branch/` name the defects and decoys.
 - A change to `practices/review-code` or `agents/reviewer.md` runs the suite once before its pull request opens and compares its summary with `evals/baseline.md`, and a change that touches no prose a case covers skips it. The suite runs only locally, for the reason ADR 0001 gives, and the Cost column that `node evals/summarize.js` prints holds the cost of each case run. A failed case is read from its trace and rerun at most twice to tell a flake from a regression. `--keep-temp` keeps each run's trace, which the summary needs for tokens and review rounds.
