@@ -122,6 +122,22 @@ test("every skill or agent that a skill, agent or reference names exists", () =>
   }
 });
 
+// The review-code practice owns every review question, being each heading under
+// its Questions section, so a question defined elsewhere can drift from it.
+test("review-code defines each review question once and no other skill defines one", () => {
+  const reviewCode = skills.find(({ id }) => id === "rflow:review-code").text;
+  const questions = [...(/^## Questions\n([\s\S]*?)(?=^## )/m.exec(reviewCode)?.[1] ?? "").matchAll(/^### (.+)$/gm)]
+    .map(([, name]) => name);
+  const questionHeading = new RegExp(`^#+ (?:${questions.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`, "gm");
+
+  assert.ok(questions.length > 0, "found no review questions");
+  assert.deepEqual(reviewCode.match(questionHeading).map((heading) => heading.replace(/^#+ /, "")), questions);
+  for (const skill of skills) {
+    if (skill.id === "rflow:review-code") continue;
+    assert.deepEqual(skill.text.match(questionHeading) ?? [], [], skill.id);
+  }
+});
+
 // A skill's other files are private to it and can be renamed without notice, so
 // another skill reaches it only through its SKILL.md.
 test("no skill names a file inside another skill's directory other than its SKILL.md", () => {
