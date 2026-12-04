@@ -22,7 +22,11 @@
 ## Standards
 
 - `scripts/rflow` runs on the bash 3.2 that macOS ships, so it sticks to bash 3.2 features.
-- Every behaviour of `scripts/rflow` has a test in `tests/rflow.bats`, and each fixed bug gets the test that would have caught it.
+- A test checks one Guarantee, and belongs in the suite only when it fails on a break that a user or calling skill would see and no narrower test already fails on that break. Every free layer tests each Guarantee, and the paid eval suite tests one only once a bug a user hit breaks it (ADR 0005).
+- A fixed bug, whether review or a user found it, strengthens the test of the Guarantee it broke at the cheapest layer that would have caught it, or adds that Guarantee's first test, and that test fails on the code or prose from before the fix. A bug adds no test when the fix moves the Guarantee to a cheaper layer that tests it there, makes the bug impossible, or is a slip that no likely edit repeats.
+- A refusal test in `tests/rflow.bats` asserts the exit status and that the state it protects is unchanged, and leaves the message unchecked. A malformed argument gets a test only when it could reach an action that destroys work.
+- A node test checks an invariant that every file of its kind holds, and no test asserts exact prose or keeps a list by hand.
+- A paid eval case is one scenario of a starting state and a prompt, under the directory of its flow or practice in `evals/`. A bug adds a grader to the case whose scenario shows it, or a new case only when no case starts from that state.
 - Every user-visible change bumps `version` in both `.claude-plugin/plugin.json` and `package.json` to the same value and adds one `CHANGELOG.md` entry, because installed users of either harness keep their copy until the version changes.
 
 ## Enforced by tooling

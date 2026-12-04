@@ -68,6 +68,10 @@ _Avoid_: Feedback, comments, instructions
 An issue that states what a pull request must do, being a spec or ticket it implements or an issue it closes, or its body when it names none. A pull request can have several.
 _Avoid_: Requirement source, requirements
 
+**Guarantee**:
+An outcome that a script, plugin, fixture, flow or practice promises its caller in a given state, such as a line `scripts/rflow` prints, the git or GitHub state it leaves, a refusal that protects work, or a flow stopping on an open map, whether or not its docs state it.
+_Avoid_: Behaviour, contract, feature
+
 ## Finding categories
 
 **Bug**:
