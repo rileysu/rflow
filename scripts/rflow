@@ -640,7 +640,8 @@ hotspots() {
 model() {
   local agent=$1 harness=$2 file top tier
   file=$(dirname "${BASH_SOURCE[0]}")/../agents/$agent.md
-  [[ $agent =~ ^[a-z0-9-]+$ && -f $file ]] || die "agent '$agent' has no file in the plugin's agents/ directory"
+  [[ $agent =~ ^[a-z0-9-]+$ && -f $file ]] ||
+    die "agent '$agent' has no file in the plugin's agents/ directory; pass a file name from agents/ without .md, such as developer"
   [[ $harness == claude || $harness == opencode ]] || die "harness '$harness' is not one of claude|opencode"
   top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repository"
   [ -f "$top/models.json" ] || return 0
