@@ -22,7 +22,7 @@ A ticket has a spec, a map or no parent. A parent is an issue that holds its tic
 | Parent | Holds | Resolved by |
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
-| Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps that follow from it, once the user agrees it |
+| Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps it leads to, once the user agrees it |
 
 An Implementation ticket with no parent ships as its own pull request.
 
@@ -54,10 +54,12 @@ A Report is an unsubstantiated finding. It says what someone saw or wants, in th
 
 A report goes to the repo that owns the fix, so one about rflow's own flows, practices or script goes to the repo that the `repository` field of `package.json` names, at the plugin root that holds this `references/` folder.
 
-A Batch is an issue labelled `type:batch` and the report label of the findings it holds, and it carries only those two labels. It lists the findings that one audit or retro picked under that label in one repo, each as one checklist line of its body rather than as a sub-issue, which keeps it out of the Parents section. A line carries the finding as the reviewer wrote it, with its severity, its file and line at the ref it was read at, and its sources. Two findings share a line only when their evidence names one cause.
+A Batch is an issue labelled `type:batch` and the report label of the findings it holds, and it carries only those two labels. It lists the findings that one audit or retro picked under that label in one repo, each as one checklist line of its body rather than as a sub-issue, which keeps it out of the Parents section. A line carries a short title, then the finding as its source gave it, its evidence, its proposed fix when it has one, its severity and its sources. The evidence of an audit's finding is its file and line at the ref it was read at, and the evidence of a retro's finding is the quoted moment of the session. Two findings share a line only when their evidence names one cause. A Batch's title names the flow, the report label, the scope and the date, eg `Audit bug findings in scripts on 4 December 2026`, where a retro's scope is the issue, pull request or branch its session worked on. The bug and request Batches of one run and the Batches of runs on different days then differ in title, since `rflow ticket` reuses an open issue with the same title.
 
 An audit or retro files its picks as one Batch per report label in each repo that owns a pick's fix. A run that picks only one finding under a label in a repo files that finding as a Report instead.
 
+A known finding is one that matches, by concept beyond its wording, an open issue, an issue closed as not planned, an unticked line of an open Batch, or a line of any Batch, open or closed, ticked with the reason it needs no work, all in the repo that owns the finding's fix. A line ticked with that reason counts the same way as a Report closed as not planned.
+
 A finding number names a Batch line by its place among the Batch's checklist lines, counting ticked ones, so it stays the same as other lines are ticked. A flow works only an unticked line, so a flow run on an open Batch offers only its unticked lines, and asks the user to pick one when it was given no finding number. A flow resolves a line by ticking it, replacing its `- [ ]` with `- [x]` and adding a link to the ticket or spec it became, or the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked.
 
-The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and finding number. That flow substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.
+The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and finding number. That flow works one finding per session, in a fresh session for each finding, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.

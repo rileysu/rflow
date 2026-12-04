@@ -1,6 +1,6 @@
 ## Findings
 
-- [ ] <one line per finding, giving its title, then the finding as the reviewer wrote it, its severity, its file and line at the ref it was read at, and its sources>
+- [ ] <one line per finding, as the Reports section of tickets.md describes>
 
 ## Found during
 

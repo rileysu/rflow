@@ -15,19 +15,19 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Finding
 
-Investigate works exactly one finding in this session, so that no finding's context reaches another. Read the issue with `gh issue view '<number>' --json title,body,labels`.
+Investigate works exactly one finding in this session. Read the issue with `gh issue view '<number>' --json title,body,labels`.
 
-The finding is the bug Report itself, or the Batch line its finding number names. Investigate's diagnosis of that finding is complete when it reaches the fix, or when it shows no broken behaviour and the finding resolves with the reason.
+The finding is the bug Report itself, or the Batch line its finding number names. Investigate's diagnosis of that finding is complete when it reaches the fix, or when it shows no broken behaviour.
 
 ## Resolving
 
-Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins. Resolve a Batch's finding line through `rflow:resolve-ticket` in the last step of Process.
+Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins.
 
 ## Process
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short bug title. Done when `rflow status` prints the worktree's branch.
 
-2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the finding. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. Done when the finding holds all four in the conversation, or shows no broken behaviour with the evidence that showed it.
+2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the finding. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. When the finding waits on something only the user can provide, report what it waits on and stop here, so the session neither ships nor publishes, and the Report stays open or the Batch line unticked for a later session. Done when the finding holds all four in the conversation, shows no broken behaviour with the evidence that showed it, or waits on something only the user can provide.
    - the red loop command and its redacted output
    - the minimised repro
    - the hypothesis an Instrument probe confirmed, with the probe's evidence
@@ -39,6 +39,6 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 5. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request. Done when `rflow:finish` reports the docs pull request or that it shipped nothing.
 
-6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title.
+6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the finding needs no work and nothing is published.
 
-7. Resolve the finding as Resolving describes. Done when `rflow:resolve-ticket` reports the finding resolved.
+7. Call the Skill tool with `rflow:resolve-ticket` to resolve the finding, being the bug Report or its Batch line. Done when `rflow:resolve-ticket` reports the finding resolved.

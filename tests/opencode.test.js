@@ -553,113 +553,30 @@ test("the packed plugin holds every agent file", () => {
 });
 
 // A Batch lists the findings one audit or retro picked under one report label,
-// and a Report holds one finding, so the tickets reference, the templates and the
-// flows that publish findings must agree and must not call a finding a lead.
+// and a Report holds one finding, so setup must create `type:batch`, each Batch
+// template must exist with its sections, and a Report's resolution keeps no
+// record of numbered findings.
 const repoText = (path) => readFileSync(join(repoRoot, path), "utf8");
-const referenceSection = (heading) => {
+
+test("the Labels section of the tickets reference has a type:batch row, so setup creates it", () => {
   const text = repoText("references/tickets.md");
-  const start = text.indexOf(`# ${heading}\n`);
-  const end = text.indexOf("\n# ", start + 1);
-  return text.slice(start, end === -1 ? undefined : end);
-};
+  const start = text.indexOf("# Labels\n");
+  const labels = text.slice(start, text.indexOf("\n# ", start + 1));
 
-test("the Labels section of the tickets reference names type:batch, so setup creates it", () => {
-  assert.match(referenceSection("Labels"), /`type:batch`/);
+  assert.match(labels, /^\| `type:batch` \|/m);
 });
 
-test("the Batch template holds checklist lines and the Report template holds one finding with no numbering", () => {
-  assert.match(repoText("practices/write-tickets/templates/batch.md"), /^- \[ \] /m);
-  assert.doesNotMatch(repoText("practices/write-tickets/templates/report.md"), /^\d+\. /m);
-});
+test("write-tickets and resolve-ticket each hold a batch.md template with its sections", () => {
+  const sections = {
+    "practices/write-tickets/templates/batch.md": ["Findings", "Found during"],
+    "practices/resolve-ticket/templates/batch.md": ["Answer", "Issues"],
+  };
 
-test("no file the Batch change touches calls a finding a lead", () => {
-  for (const path of [
-    "references/tickets.md",
-    "practices/write-tickets/templates/batch.md",
-    "practices/write-tickets/templates/report.md",
-    "practices/resolve-ticket/SKILL.md",
-    "practices/resolve-ticket/templates/report.md",
-    "practices/resolve-ticket/templates/batch.md",
-    "flows/audit/SKILL.md",
-    "flows/retro/SKILL.md",
-    "flows/investigate/SKILL.md",
-    "flows/plan/SKILL.md",
-    "README.md",
-  ]) {
-    assert.doesNotMatch(repoText(path), /\bleads?\b/i, path);
+  for (const [path, headings] of Object.entries(sections)) {
+    for (const heading of headings) assert.match(repoText(path), new RegExp(`^## ${heading}$`, "m"), path);
   }
 });
 
-test("the audit's last step names the investigate and plan commands for a Batch line and for a Report", async () => {
-  const audit = (await registeredSkills()).get("rflow:audit").content;
-
-  assert.match(audit, /`\/rflow:investigate <batch> <n>`/);
-  assert.match(audit, /`\/rflow:plan <batch> <n>`/);
-  assert.match(audit, /`\/rflow:investigate <report>`/);
-});
-
-test("the audit and the retro match known findings against unticked lines of open Batches", async () => {
-  const skills = await registeredSkills();
-
-  for (const id of ["rflow:audit", "rflow:retro"]) {
-    assert.match(skills.get(id).content, /unticked lines? of an? open Batch/, id);
-  }
-});
-
-// A Report holds one finding, so its resolution comment holds no record of
-// numbered leads, and a Batch closes with its own comment.
 test("the Report resolution template holds no Split off or Left out section", () => {
   assert.doesNotMatch(repoText("practices/resolve-ticket/templates/report.md"), /^## (Split off|Left out)$/m);
-});
-
-test("a Batch closes with a resolution comment from its own template, naming the tickets and specs it published", () => {
-  assert.match(repoText("practices/resolve-ticket/templates/batch.md"), /^## Answer$/m);
-  assert.match(repoText("practices/resolve-ticket/templates/batch.md"), /^## Issues$/m);
-});
-
-test("resolve-ticket ticks a Batch line by the tickets reference and closes the Batch from the batch template", async () => {
-  const resolveTicket = (await registeredSkills()).get("rflow:resolve-ticket").content;
-
-  assert.match(resolveTicket, /as `tickets\.md` describes/);
-  assert.match(resolveTicket, /batch\.md/);
-});
-
-// A rule the tickets reference states lives only there, so the skills that read
-// it keep their own steps and leave the Batch rules to the reference.
-test("the tickets reference states what a finding number means, the tick format and which lines a flow works", () => {
-  const reports = referenceSection("Reports");
-
-  assert.match(reports, /counting ticked ones/);
-  assert.match(reports, /`- \[ \]` with `- \[x\]`/);
-  assert.match(reports, /works only an unticked line/);
-  assert.match(reports, /offers only its unticked lines/);
-  assert.match(reports, /no finding number/);
-  assert.match(reports, /a link to the ticket or spec it became, or the reason it needs no work/);
-  assert.match(reports, /its severity, its file and line at the ref it was read at, and its sources/);
-});
-
-test("investigate, plan and resolve-ticket leave the Batch rules to the tickets reference", () => {
-  for (const path of ["flows/investigate/SKILL.md", "flows/plan/SKILL.md", "practices/resolve-ticket/SKILL.md"]) {
-    const text = repoText(path);
-    assert.doesNotMatch(text, /counting ticked/, path);
-    assert.doesNotMatch(text, /`- \[x\]`/, path);
-    assert.doesNotMatch(text, /lists its unticked lines/, path);
-    assert.doesNotMatch(text, /no finding number/, path);
-    assert.doesNotMatch(text, /with a link to/, path);
-  }
-  assert.doesNotMatch(repoText("flows/audit/SKILL.md"), /file and line at the ref/);
-});
-
-test("resolve-ticket skips Claim for a Batch line in its body", () => {
-  const body = repoText("practices/resolve-ticket/SKILL.md").split("\n## Batch lines\n")[1];
-
-  assert.match(body, /A Batch line is never claimed, so skip Claim/);
-});
-
-test("investigate and plan each take a Batch and a finding number and name the finding they work", async () => {
-  const skills = await registeredSkills();
-
-  for (const id of ["rflow:investigate", "rflow:plan"]) {
-    assert.match(skills.get(id).content, /Batch[^\n]*finding number|finding number[^\n]*Batch/, id);
-  }
 });

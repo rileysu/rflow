@@ -15,4 +15,7 @@ An audit or retro picks several findings at once, and the tracker should hold on
 - A finding becomes its own issue only once a flow works it, so one problem per issue holds for work but not for findings that wait.
 - Two findings share a line only when their evidence names one cause, since separate entries for one defect become duplicates (Bettenburg et al, ICSM 2008, "Multiple failures, one defect").
 - A later audit or retro checks unticked lines of open Batches as well as issues when it marks known findings.
+- A line of any Batch, open or closed, ticked with the reason it needs no work also counts as a known finding, since that tick decides the finding the same way closing a Report as not planned does.
+- A run that picks only one finding under a label in a repo files it as a Report, since a Batch of one adds an issue with nothing to group, and a Report already holds one finding.
+- Two sessions that tick lines of one Batch at once can lose a tick, since each writes back the whole body it read, and a later `rflow` command that ticks a line would close that gap.
 - The numbered leads of a Report, and the split off and left out records they needed, no longer exist.

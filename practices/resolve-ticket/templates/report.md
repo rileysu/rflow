@@ -1,10 +1,10 @@
 ## Answer
 
-<what the report became in one line, or the reason it needs no work>
+<what the report became in one line>
 
 ## Issues
 
-<one link per ticket or spec published from the report, or "None">
+<one link per ticket or spec published from the report>
 
 ## Docs
 

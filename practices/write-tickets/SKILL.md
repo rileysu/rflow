@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 Follow the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type or parent, eg `implementation.md` or `spec.md`, or `batch.md` for a Batch.
 
-The body records the decisions it is given and adds none of its own, so a reader never acts on something no one decided. It names behaviour and decisions rather than file paths or code, which go stale. The exception is a snippet from a prototype that states a decision more precisely than prose can, such as a schema or type shape, noted as coming from the prototype. The parent and blockers stay out of the body, since GitHub holds them as links.
+The body records the decisions it is given and adds none of its own, so a reader never acts on something no one decided. It names behaviour and decisions rather than file paths or code, which go stale. The exception is a snippet from a prototype that states a decision more precisely than prose can, such as a schema or type shape, noted as coming from the prototype. A Report's evidence or a Batch line also keeps a file and line pinned to the ref it was read at, since a pinned location does not go stale. The parent and blockers stay out of the body, since GitHub holds them as links.
 
 ## Publishing
 

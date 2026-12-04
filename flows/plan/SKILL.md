@@ -17,7 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch and a finding number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another.
+A Batch and a finding number plan that one finding and nothing else.
 
 ## Reports
 
@@ -25,7 +25,7 @@ Anything worth keeping that falls outside the topic can become a Report. Offer o
 
 ## Resolving
 
-Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. The topic's Batch line is resolved through `rflow:resolve-ticket` in the last step of Process.
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins.
 
 ## Process
 
@@ -37,6 +37,6 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. Skip this step when the user agreed that the finding needs no work.
+5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the finding needs no work and nothing is published.
 
-6. Resolve the topic when it is a Batch line, as Resolving describes. Done when `rflow:resolve-ticket` reports the line resolved.
+6. Call the Skill tool with `rflow:resolve-ticket` to resolve the topic when it is a Report or a Batch line. Done when `rflow:resolve-ticket` reports the topic resolved, or the topic is neither.
