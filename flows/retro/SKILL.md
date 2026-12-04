@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # Retro
 
-A retro reads the current session for moments where the agent struggled and publishes the environment fixes the user picks as Reports under Batches, so that a session's lessons become tracked work instead of ending with it. The environment is the docs, steering files, automated checks and tools an agent works with, apart from the product code the session changed. A finding is a claim rather than a diagnosis, so the retro stops at what the session already shows and leaves substantiating it to the flow that takes up the finding. The retro runs inline with no subagents and writes no tracked files, so it runs in the current checkout with no worktree.
+A retro reads the current session for moments where the agent struggled and publishes the environment fixes the user picks as Reports, so that a session's lessons become tracked work instead of ending with it. The environment is the docs, steering files, automated checks and tools an agent works with, apart from the product code the session changed. A finding is a claim rather than a diagnosis, so the retro stops at what the session already shows and leaves substantiating it to the flow that takes up the finding. The retro runs inline with no subagents and writes no tracked files, so it runs in the current checkout with no worktree.
 
 ## Definitions
 
@@ -45,6 +45,6 @@ A candidate claims broken behaviour when a tool, script or check in the environm
 
 3. Show the pick list in chat, numbered by category in the order of the table and in severity order within one, where severity is what the struggle cost the session, a wrong result over lost turns over lost tokens. Each line gives the title, the quoted moment in one line, the fix and where it lands, the owning repo, bug or request, and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none, report that the retro published nothing and stop.
 
-4. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes, each Batch first and then each Report under it. Each Report is found during a retro of the session that worked on the issue, pull request or branch it names, and each carries every label the Labels section of `tickets.md` gives a Report or Batch. Done when each Batch and Report has printed its issue number.
+4. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes. Each Report is found during a retro of the session that worked on the issue, pull request or branch it names. Done when each Batch and Report has printed its issue number.
 
 5. Report each published Report's repo, number and title, and its command, being `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`, run from a checkout of that repo. Tell the user to run each command in a fresh session. Done when every published Report is listed with its command and the user has been told to run each in a fresh session.

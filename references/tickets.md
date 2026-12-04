@@ -1,6 +1,6 @@
 # Tickets
 
-A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets. Use `rflow:resolve-ticket` when resolving any ticket that is not an Implementation ticket, or a map, from the moment work on it begins.
+A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets. Use `rflow:resolve-ticket` when resolving any ticket that is not an Implementation ticket, or a map or a Batch, from the moment work on it begins.
 
 # Types
 
@@ -44,8 +44,7 @@ Labels carry the type, session, kind and report route on GitHub. Flows apply the
 | Label | Carried by |
 | --- | --- |
 | `type:<type>`, one per row of the Types and Parents tables in lower case, eg `type:implementation` or `type:map` | Every ticket and parent |
-| `type:batch` | Every Batch |
-| `session:afk`, `session:hitl` | Every ticket |
+| `session:afk`, `session:hitl` | Every ticket, and no parent |
 | `report:bug`, `report:request` | Every Report and Batch |
 | `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
 
@@ -57,10 +56,10 @@ A Report is an unsubstantiated finding. It says what someone saw or wants, in th
 
 A report goes to the repo that owns the fix, so one about rflow's own flows, practices or script goes to the repo that the `repository` field of `package.json` names, at the plugin root that holds this `references/` folder.
 
-An audit or retro publishes its picks as Reports. For each report label that picks more than one finding in a repo, it publishes one Batch in that repo, then each of those picks as a Report with the Batch as its parent. A run that picks only one finding under a label in a repo files that finding as a Report with no parent, since a Batch of one adds an issue with nothing to group.
+An audit or retro publishes its picks as Reports, and counts the Reports it publishes under each report label in each repo after dropping known findings and merging picks that share a Report. For each label and repo with more than one Report, it publishes one Batch in that repo, then each of those Reports with the Batch as its parent. A label and repo with only one Report get that Report with no parent, since a Batch of one adds an issue with nothing to group.
 
 A known finding is one that matches, by concept beyond its wording, an open issue or an issue closed as not planned, in the repo that owns the finding's fix. A Report under a Batch counts as an issue like any other.
 
 Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates.
 
-The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. The human can instead name a Batch, and that flow lists the Batch's open Reports so the human picks one. That flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.
+The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. The human can instead name a Batch, and that flow offers the Batch's open Reports with no assignee so the human picks one, since an assignee is another session's claim. That flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.

@@ -43,6 +43,6 @@ The audit publishes the picks in the current repo by the rule in the Reports sec
 
 4. Show the pick list in chat, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known findings, report that the audit published nothing and stop.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes, each Batch first and then each Report under it. Done when each Batch and Report has printed its issue number.
+5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes. Done when each Batch and Report has printed its issue number.
 
 6. Report each published issue's number and title, and the command for each published Report, being `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user to run each command in a fresh session. Done when every published Report is listed with its command and the user has been told to run each in a fresh session.

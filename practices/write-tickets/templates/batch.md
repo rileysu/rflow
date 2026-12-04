@@ -1,3 +1,3 @@
 ## Found during
 
-<the audit or retro that picked these findings, and the repo and ref it read>
+<the audit and the repo and ref it read, or the retro and the issue, pull request or branch its session worked on>

@@ -558,12 +558,15 @@ test("the packed plugin holds every agent file", () => {
 // record of numbered findings.
 const repoText = (path) => readFileSync(join(repoRoot, path), "utf8");
 
-test("the Labels section of the tickets reference has a type:batch row, so setup creates it", () => {
+test("the Parents table of the tickets reference has a Batch row, so the Labels type row gives setup type:batch", () => {
   const text = repoText("references/tickets.md");
-  const start = text.indexOf("# Labels\n");
-  const labels = text.slice(start, text.indexOf("\n# ", start + 1));
+  const start = text.indexOf("# Parents\n");
+  const parents = text.slice(start, text.indexOf("\n# ", start + 1));
+  const labelsStart = text.indexOf("# Labels\n");
+  const labels = text.slice(labelsStart, text.indexOf("\n# ", labelsStart + 1));
 
-  assert.match(labels, /^\| `type:batch` \|/m);
+  assert.match(parents, /^\| Batch \|/m);
+  assert.match(labels, /^\| `type:<type>`, one per row of the Types and Parents tables/m);
 });
 
 test("write-tickets and resolve-ticket each hold a batch.md template with its sections", () => {
