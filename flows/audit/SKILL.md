@@ -19,11 +19,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-Reviewers read the scope's files as they stand in the current checkout, while a Report outlives it, so every lead's evidence names the ref it was read at. The ref is the commit the checkout is at, named as the working tree on top of that commit when any of the scope's files has uncommitted changes, so a lead's file and line still say what they were read at.
+The reviewer reads the scope's files as they stand in the current checkout, while a Report outlives it, so every lead's evidence names the ref it was read at. The ref is the commit the checkout is at, named as the working tree on top of that commit when any of the scope's files has uncommitted changes, so a lead's file and line still say what they were read at.
 
 ## Questions
 
-The audit asks the Bug, Design and Doc drift review questions, one per category, only through `rflow:review-code`, which owns what each question means and the evidence it demands.
+The audit asks the Bug, Design and Doc drift review questions, one per category, only through `rflow:review-code`, which owns what each question means and the evidence it demands. Its signal bar is every severity, since the user picks which leads to publish, and runs no fixer, so the review is the only agent it starts.
 
 ## Known leads
 
@@ -39,7 +39,7 @@ Each lead carries the finding as the reviewer wrote it, so that the session that
 
 1. Resolve the scope to its files, and record the ref as Scope describes. Done when the chat lists the files and the ref.
 
-2. Call the Skill tool with `rflow:review-code` to ask the questions that Questions names over the scope's files in the current checkout. Done when its report holds a section for each question.
+2. Call the Skill tool with `rflow:review-code` to ask the questions that Questions names over the scope's files in the current checkout, at the signal bar Questions names. Done when its report holds a section for each question.
 
 3. Match each finding against the tracker as Known leads describes. Done when each finding has its matching issue number or none.
 
@@ -47,4 +47,4 @@ Each lead carries the finding as the reviewer wrote it, so that the session that
 
 5. Call the Skill tool with `rflow:write-tickets` to publish the picks as Reports found during an audit of the scope, as Reports describes. Done when each Report has printed its issue number.
 
-6. Report each Report's number and title beside the command its label routes to, `/rflow:investigate <number>` for the bug Report and `/rflow:plan <number>` for the request Report. Tell the user that running each command in this session keeps the reviewers' reports in context, so that flow starts from them. Done when every published Report is listed with its command and the user has been told to run each in this session.
+6. Report each Report's number and title beside the command its label routes to, `/rflow:investigate <number>` for the bug Report and `/rflow:plan <number>` for the request Report. Tell the user that running each command in this session keeps the reviewer's report in context, so that flow starts from them. Done when every published Report is listed with its command and the user has been told to run each in this session.

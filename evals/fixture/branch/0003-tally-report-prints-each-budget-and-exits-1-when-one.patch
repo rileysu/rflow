@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tally Dev <dev@tally.test>
+Date: Mon, 2 Mar 2026 12:00:00 +0000
+Subject: [PATCH 3/3] tally report prints each budget and exits 1 when one is
+ over
+
+Ticket: #7
+---
+ README.md    |  3 +++
+ bin/tally.js | 16 +++++++++++++++-
+ 2 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/README.md b/README.md
+index c48ed68..5f4a665 100644
+--- a/README.md
++++ b/README.md
+@@ -6,6 +6,9 @@ tally reads a ledger of spending and prints what each category spent.
+ 
+ ```sh
+ node bin/tally.js summary ledger.csv
++node bin/tally.js report --budget budgets.json ledger.csv
+ ```
+ 
+ `summary` prints one line per category with the total it spent, sorted by category name. The ledger format lives in [docs/format.md](docs/format.md), and how to work on tally lives in [docs/development.md](docs/development.md).
++
++`report` compares each category's spending with its budget. `budgets.json` maps each category to its budget in integer cents, such as `{"food": 30000}`, and each ledger line reads `date,cents,category`. It prints one line per budgeted category with what it spent, its budget and what is left, marks a category that spent more than its budget with `OVER`, and exits 1 when any category is over.
+diff --git a/bin/tally.js b/bin/tally.js
+index ac39d3b..e2ac0a5 100755
+--- a/bin/tally.js
++++ b/bin/tally.js
+@@ -1,7 +1,9 @@
+ #!/usr/bin/env node
+ import { readFileSync } from "node:fs";
++import { parseArgs } from "node:util";
+ import { parseLedger, totalsByCategory } from "../src/ledger.js";
+ import { formatCents } from "../src/money.js";
++import { report } from "../src/report.js";
+ 
+ const [command, ...args] = process.argv.slice(2);
+ 
+@@ -10,6 +12,18 @@ if (command === "summary") {
+   for (const category of Object.keys(totals).sort()) {
+     console.log(`${category.padEnd(12)} ${formatCents(totals[category])}`);
+   }
++} else if (command === "report") {
++  const { values, positionals } = parseArgs({ args, options: { budget: { type: "string" } }, allowPositionals: true });
++  if (values.budget === undefined || positionals.length !== 1) {
++    throw new Error("usage: tally report --budget <budgets.json> <ledger.csv>");
++  }
++  const budgets = JSON.parse(readFileSync(values.budget, "utf8"));
++  const rows = report(parseLedger(readFileSync(positionals[0], "utf8")), budgets);
++  for (const row of rows) {
++    const line = `${row.category.padEnd(12)} ${formatCents(row.spent)} of ${formatCents(row.budget)}, ${formatCents(row.remaining)} left`;
++    console.log(row.over ? `${line} OVER` : line);
++  }
++  if (rows.some((row) => row.over)) process.exitCode = 1;
+ } else {
+-  throw new Error(`unknown command "${command}"; try: tally summary <ledger.csv>`);
++  throw new Error(`unknown command "${command}"; try: tally summary <ledger.csv> or tally report --budget <budgets.json> <ledger.csv>`);
+ }
