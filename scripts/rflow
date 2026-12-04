@@ -39,7 +39,7 @@ rflow <command>, where values print to stdout as key=value lines and errors to s
   graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue.
   claim <issue>  Assigns the issue to the gh user unless another login holds it, which it refuses. Prints claimed=<number>.
   resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it.
-  ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository and takes no parent or blocker, and each label that repository refuses prints unlabelled=<label> rather than failing.
+  ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
   help  Prints this text.
@@ -543,9 +543,10 @@ issue_number() {
 # reuses the open issue with the same title, so a run again after a failure opens no second issue
 # and adds only the parent link and blockers still missing. jq matches the title, which reaches it
 # through the environment untouched. The REST API names an issue by number in the path and by
-# database id in the body. A parent or blocker number names an issue in the current repository, so
-# --repo takes neither. Another repository may refuse labels to a user without triage access, and
-# the issue it already opened is kept rather than lost behind a failure.
+# database id in the body. A parent number names an issue in the repository --repo names, and a
+# blocker number names one in the current repository, so --repo takes no blocker. Another repository
+# may refuse labels to a user without triage access, and the issue it already opened is kept rather
+# than lost behind a failure.
 ticket() {
   local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() found number id children existing blocker blocker_id
   while [ $# -gt 0 ]; do
@@ -563,7 +564,7 @@ ticket() {
   done
 
   [ -n "$title" ] && [ -n "$body" ] || usage ticket
-  [ -z "$other" ] || { [ -z "$parent" ] && [ ${#blockers[@]} -eq 0 ]; } || die "--repo takes no --parent or --blocked-by, since their numbers name issues in the current repository"
+  [ -z "$other" ] || [ ${#blockers[@]} -eq 0 ] || die "--repo takes no --blocked-by, since a blocker number names an issue in the current repository"
   [ -s "$body" ] || die "$body is missing or empty, so there is no issue body to post"
   [[ $title != *$'\t'* && $title != *$'\n'* ]] || die "the title holds a tab or newline, which an issue title cannot"
 
@@ -580,9 +581,9 @@ ticket() {
   fi
 
   if [ -n "$parent" ]; then
-    children=$(gh_list "repos/{owner}/{repo}/issues/$parent/sub_issues?per_page=100" '.[].number')
+    children=$(gh_list "repos/$repo/issues/$parent/sub_issues?per_page=100" '.[].number')
     grep -qxF "$number" <<<"$children" ||
-      gh api --method POST "repos/{owner}/{repo}/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
+      gh api --method POST "repos/$repo/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
       die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
   fi
 

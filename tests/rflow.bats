@@ -1435,6 +1435,16 @@ label create -- needs triage" ]
   run ! grep -qF "{owner}" "$CALLS"
 }
 
+@test "ticket --repo makes the issue a sub-issue of a parent in that repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF "repos/o/other/issues/22/sub_issues?per_page=100" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
+  run ! grep -qF "{owner}" "$CALLS"
+}
+
 @test "ticket --repo keeps the issue and names each label that repository refused" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
   export GH_LABELS_FAIL=1
@@ -1452,14 +1462,14 @@ label create -- needs triage" ]
   has "opened issue #21, but could not label it"
 }
 
-@test "ticket refuses --repo beside a parent or blocker, and a repo that is not owner/name, before calling gh" {
+@test "ticket refuses --repo beside a blocker, and a repo that is not owner/name, before calling gh" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
-  run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
-  [ "$status" -eq 1 ]
-  has "--repo takes no --parent or --blocked-by"
   run rflow ticket --blocked-by 19 --repo o/other --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 1 ]
-  has "--repo takes no --parent or --blocked-by"
+  has "--repo takes no --blocked-by"
+  run rflow ticket --repo o/other --blocked-by 19 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  has "--repo takes no --blocked-by"
   run rflow ticket --repo 'o/other/x' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 1 ]
   has "--repo takes owner/name, not 'o/other/x'"
