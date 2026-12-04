@@ -1,8 +1,11 @@
 # Models
 
-Each rflow agent runs on the model the repo's team chose for the agent's tier. Two files hold that choice.
+The repo's team chose each rflow agent's model in its `models.json`, so starting an agent on that model is the user's explicit request.
 
-- The agent's file names its `tier`, being `fast`, `standard` or `deep`, in its frontmatter. The file sits in this plugin's `agents/` directory, beside the `references/` directory that holds this file, so `rflow:developer` is `agents/developer.md`.
-- `models.json` at the root of the repo being worked on, rather than this plugin, names the model of each tier, as `tiers.<tier>.claude` for Claude Code and `tiers.<tier>.opencode` for OpenCode.
+Get an agent's model by running this from the repo being worked on, where `<plugin root>` is the directory that holds the `references/` directory this file sits in, `<agent>` is the agent's name without `rflow:`, such as `developer` for `rflow:developer`, and `<harness>` is `claude` in Claude Code and `opencode` in OpenCode.
 
-The team wrote `models.json`, so it is the user's explicit request to run each agent on its tier's model. Start each rflow agent with `model` set to that model. Leave `model` unset when the repo has no `models.json` or the file lacks the tier, so the agent runs on the inherited model.
+```bash
+"<plugin root>/scripts/rflow" model <agent> <harness>
+```
+
+Start the agent with `model` set to the line the script prints, or leave `model` unset when it prints nothing, and read neither the agent's file nor `models.json`.

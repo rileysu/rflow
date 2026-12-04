@@ -6,10 +6,12 @@
 #   call goes to gh directly, as references/commands.md says. Each step that takes judgement (a
 #   commit message, a conflict, a pull request body) stays with the agent and arrives here as an
 #   argument, a file or a run again once the agent has settled it.
-# - It takes what varies as an argument, and names no flow, label or file of its own.
+# - It takes what varies as an argument, and names no flow, label or file of its own, except model,
+#   which reads models.json and the plugin's agents/ (ADR 0006).
 # - Running it again after a crash or a fix reaches the same end state.
 # - Values the caller reuses go to stdout as key=value lines, and a list command (graph,
-#   hotspots) prints one row per item after any key=value lines. Progress and errors go to stderr, and an error
+#   hotspots) prints one row per item after any key=value lines, while `model` prints its one value
+#   bare for the caller to pass on as is. Progress and errors go to stderr, and an error
 #   names what to do next.
 # - It refuses where work would be lost, and has no flag that forces it.
 #
@@ -28,7 +30,7 @@ die() {
 # One line per command, each starting with two spaces and the command's name, so `usage` can find it.
 help() {
   cat <<EOF
-rflow <command>, where values print to stdout as key=value lines and errors to stderr.
+rflow <command>, where values print to stdout as key=value lines, except model's bare value, and errors to stderr.
 
   open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. A branch that no worktree holds starts new instead when its local commits are all on the default branch or in a merged pull request and a merged pull request took its tip on origin, which is deleted. Prints the status lines. <type> is ${TYPES// /|}.
   open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
@@ -42,6 +44,7 @@ rflow <command>, where values print to stdout as key=value lines and errors to s
   ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository and takes no parent or blocker, and each label that repository refuses prints unlabelled=<label> rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
+  model <agent> <harness>  Prints one line holding only the model that models.json at the git top level names for the tier of the plugin's agents/<agent>.md, such as opus, or nothing when the repo has no models.json or it lacks the tier or harness. <harness> is claude|opencode.
   help  Prints this text.
 EOF
 }
@@ -632,6 +635,24 @@ hotspots() {
     LC_ALL=C sort -t "$(printf '\t')" -k1,1nr -k2 | cut -f2- | awk -v max="$2" 'NR <= max'
 }
 
+# <agent> <harness>: the agent's tier comes from the frontmatter of its file in the plugin's agents/,
+# and its model from models.json at the git top level, so the caller passes it on unread (ADR 0006).
+# A missing models.json, tier or harness entry prints nothing, leaving the caller's model unset.
+model() {
+  local agent=$1 harness=$2 file top tier
+  file=$(dirname "${BASH_SOURCE[0]}")/../agents/$agent.md
+  [[ $agent =~ ^[a-z0-9-]+$ && -f $file ]] ||
+    die "agent '$agent' has no file in the plugin's agents/ directory; pass a file name from agents/ without .md, such as developer"
+  [[ $harness == claude || $harness == opencode ]] || die "harness '$harness' is not one of claude|opencode"
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repository"
+  [ -f "$top/models.json" ] || return 0
+
+  tier=$(awk 'NR == 1 { if ($0 != "---") exit; next } /^---$/ { exit } sub(/^tier:[ \t]*/, "") { print; exit }' "$file")
+  [ -n "$tier" ] || return 0
+  jq -r --arg tier "$tier" --arg harness "$harness" '.tiers[$tier][$harness] // empty' "$top/models.json" ||
+    die "could not read $top/models.json; fix it to hold tiers.<tier>.<harness> model names"
+}
+
 cmd=${1:-}
 [ $# -eq 0 ] || shift
 
@@ -649,6 +670,7 @@ case "$cmd ${1:-}" in
   "ticket "*) ticket "$@" ;;
   "labels "*) [ $# -ge 1 ] || usage labels; ensure_labels "$@" ;;
   "hotspots "*) [ $# -le 2 ] || usage hotspots; hotspots "${1:-100}" "${2:-20}" ;;
+  "model "*) [ $# -eq 2 ] || usage model; model "$1" "$2" ;;
   "help "* | "--help "* | "-h "*) help ;;
   *) usage ;;
 esac

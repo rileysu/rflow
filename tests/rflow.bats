@@ -175,7 +175,7 @@ shippable() {
   # shellcheck disable=SC2086 # word splitting of $args is the point
   for args in "open" "open feat" "open pr" "open pr 1 2" "status x" "ship --bogus" "ship --title" "ship --body-file" \
     "close" "close a b" "merge" "merge x --bogus" "merge x --trailer" "graph" "graph 1 2" "claim" "claim 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" \
-    "ticket" "ticket --title" "ticket --bogus x" "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3"; do
+    "ticket" "ticket --title" "ticket --bogus x" "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3" "model" "model developer" "model developer claude x"; do
     run rflow $args
     [ "$status" -eq 1 ]
     has "usage:"
@@ -203,7 +203,7 @@ shippable() {
   for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
     "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "resolve [--not-planned] <issue> <file>" \
     "ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
-    "hotspots [commits] [count]" "help"; do
+    "hotspots [commits] [count]" "model <agent> <harness>" "help"; do
     has "  $line  "
   done
   has "feat|fix|docs|refactor|chore|prototype"
@@ -212,7 +212,7 @@ shippable() {
 @test "a command outside a repo fails" {
   mkdir "$BATS_TEST_TMPDIR/norepo"
   cd "$BATS_TEST_TMPDIR/norepo"
-  for args in "open feat x" "status" "ship" "close feat/x" "merge feat/x" "hotspots"; do
+  for args in "open feat x" "status" "ship" "close feat/x" "merge feat/x" "hotspots" "model developer claude"; do
     # shellcheck disable=SC2086
     run rflow $args
     [ "$status" -eq 1 ]
@@ -1557,4 +1557,51 @@ label create -- needs triage" ]
   run rflow hotspots
   [ "$status" -eq 1 ]
   has "rflow: no commits yet"
+}
+
+# models_json: a models.json at the main checkout's root, naming a model per harness for the fast
+# and deep tiers that the integrator and developer agents name.
+models_json() {
+  cat >"$MAIN/models.json" <<'JSON'
+{ "tiers": {
+  "fast": { "claude": "haiku", "opencode": "provider/fast-model" },
+  "deep": { "claude": "opus", "opencode": "provider/deep-model" } } }
+JSON
+}
+
+@test "model prints the model that models.json at the git top level names for the agent's tier and harness" {
+  models_json
+  mkdir sub && cd sub
+  run rflow model developer claude
+  [ "$status" -eq 0 ]
+  [ "$output" = opus ]
+  run rflow model integrator claude
+  [ "$output" = haiku ]
+  run rflow model developer opencode
+  [ "$output" = provider/deep-model ]
+  run rflow model integrator opencode
+  [ "$output" = provider/fast-model ]
+}
+
+@test "model prints nothing and succeeds when the repo has no models.json or it lacks the tier or harness" {
+  run rflow model developer claude
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  echo '{ "tiers": { "fast": { "claude": "haiku" } } }' >"$MAIN/models.json"
+  run rflow model developer claude
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run rflow model integrator opencode
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "model refuses an agent with no agent file and a harness other than claude or opencode, printing no model" {
+  models_json
+  for args in "nobody claude" "developer codex"; do
+    # shellcheck disable=SC2086
+    run --separate-stderr rflow model $args
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+  done
 }
