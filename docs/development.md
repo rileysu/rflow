@@ -22,7 +22,13 @@
 ## Standards
 
 - `scripts/rflow` runs on the bash 3.2 that macOS ships, so it sticks to bash 3.2 features.
-- Every behaviour of `scripts/rflow` has a test in `tests/rflow.bats`, and each fixed bug gets the test that would have caught it.
+- A test belongs in the suite only when it fails on a break that a user or calling skill would see, and no narrower test already fails on that break (ADR 0005).
+- `tests/rflow.bats` tests each guarantee of `scripts/rflow`. A refusal test asserts the exit status and that the state it protects is unchanged, and leaves the message unchecked. A malformed argument gets a test only when it could reach an action that destroys work.
+- A fixed bug, whether review or a user found it, strengthens the test of the guarantee it broke at the cheapest free layer that would have caught it, or adds that guarantee's first test, and that test fails on the code from before the fix. A bug that the fix makes impossible, or a slip that no likely edit repeats, adds no test.
+- A prose bug that a user hit adds a `claude plugin eval` case under `evals/` in its fix.
+- A new kind of reference in skill prose, such as a new placeholder, adds a node check that every such reference resolves.
+- A new behaviour of the OpenCode plugin under `opencode/` adds an invariant test to `tests/opencode.test.js`, and no test asserts exact prose or keeps a list by hand.
+- A change to `evals/fixture/` or `evals/summarize.js` updates `tests/evals.test.js` in the same change.
 - Every user-visible change bumps `version` in both `.claude-plugin/plugin.json` and `package.json` to the same value and adds one `CHANGELOG.md` entry, because installed users of either harness keep their copy until the version changes.
 
 ## Enforced by tooling
