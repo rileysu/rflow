@@ -37,7 +37,7 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 
 ## Batch
 
-After a Report resolves, read its parent with `gh api 'repos/{owner}/{repo}/issues/<report number>/parent' --jq .number`. When the parent carries `type:batch` and `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'` prints `open=0`, resolve the Batch as the Record section describes, with the Batch's number and `batch.md` from the templates. Done when the Report's parent has been read and, when it is a Batch with no open Report, the Batch is resolved.
+Resolve a Report with `--parent-label 'type:batch'`, so that `rflow resolve` prints the Report's Batch as `parent=` and the Batch's other open Reports as `open=`. When it prints `open=0`, resolve that Batch as the Record section describes, with `batch.md` from the templates. Done when `rflow resolve` printed no `open=0`, or the Batch it named is closed.
 
 ## Docs worktree
 
@@ -48,7 +48,7 @@ A HITL session that records glossary terms or ADRs calls the Skill tool with `rf
 Write the resolution comment to a file, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, `batch.md` for a Batch, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and an AFK session adds any new term or decision it surfaced, since only a HITL session records them in a docs worktree.
 
 ```sh
-"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] '<number>' '<comment file>'
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] [--parent-label 'type:batch'] '<number>' '<comment file>'
 ```
 
 Done when the ticket is closed and its one-line answer is reported.

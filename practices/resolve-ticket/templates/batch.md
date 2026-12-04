@@ -1,3 +1,3 @@
 ## Answer
 
-<the outcome of the Batch in one line, counting the Reports that became tickets or specs and the Reports closed as not planned>
+<that the Batch's last open Report closed, in one line linking that Report, since GitHub lists every Report under the Batch>

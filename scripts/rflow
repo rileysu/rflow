@@ -38,7 +38,7 @@ rflow <command>, where values print to stdout as key=value lines and errors to s
   merge <branch> [--trailer <trailer>]...  In a worktree, merges the local branch with --no-ff and commits it with each trailer, such as 'Ticket: #12'. Prints commit=<sha>, or fails printing conflict=<path> per conflicted file, leaving the merge to settle and run again.
   graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue.
   claim <issue>  Assigns the issue to the gh user unless another login holds it, which it refuses. Prints claimed=<number>.
-  resolve [--not-planned] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it.
+  resolve [--not-planned] [--parent-label <label>] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it. With --parent-label, when the issue's parent carries <label>, prints parent=<number> and open=<count of the parent's other open sub-issues>, and prints neither when the issue has no parent or its parent lacks the label.
   ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
@@ -518,10 +518,23 @@ assignees() {
     die "could not read issue $1; check that it exists and gh auth status, then run rflow claim again"
 }
 
-# <reason> <issue> <file>: an already closed issue is refused, and a comment that is already the
-# issue's last is not posted again, so a run again after a failure posts no second comment.
+# [--not-planned] [--parent-label <label>] <issue> <file>: an already closed issue is refused, and a
+# comment that is already the issue's last is not posted again, so a run again after a failure posts
+# no second comment. Every read, the parent and its sub-issues included, finishes before the comment
+# and the close, so a failed read changes nothing, and the open count leaves this issue out rather
+# than trusting a listing read just after the close. GitHub answers HTTP 404 for an issue with no
+# parent, and matches label names ignoring case.
 resolve_issue() {
-  local reason=$1 issue=$2 file=$3 view number state posted
+  local reason=completed label="" issue file view number state posted parent="" err children open=0
+  while [ $# -gt 2 ]; do
+    case $1 in
+      --not-planned) reason="not planned"; shift ;;
+      --parent-label) [ $# -ge 4 ] || usage resolve; label=$2; shift 2 ;;
+      *) usage resolve ;;
+    esac
+  done
+  [ $# -eq 2 ] || usage resolve
+  issue=$1 file=$2
   [ -s "$file" ] || die "$file is missing or empty, so there is no comment to post"
 
   view=$(B=$(cat "$file") gh issue view "$issue" --json number,state,comments \
@@ -530,8 +543,26 @@ resolve_issue() {
   read -r number state posted <<<"$view"
   [ "$state" = OPEN ] || die "issue #$number is already closed"
 
+  if [ -n "$label" ]; then
+    err=$(mktemp)
+    if ! parent=$(L=$label gh api "repos/{owner}/{repo}/issues/$number/parent" \
+      --jq 'select(any(.labels[]; (.name | ascii_downcase) == (env.L | ascii_downcase))) | .number' 2>"$err"); then
+      parent=
+      grep -q 'HTTP 404' "$err" || {
+        rm -f "$err"
+        die "could not read the parent of issue #$number; check gh auth status, then run rflow resolve again"
+      }
+    fi
+    rm -f "$err"
+  fi
+  if [ -n "$parent" ]; then
+    children=$(gh_list "repos/{owner}/{repo}/issues/$parent/sub_issues?per_page=100" '.[] | select(.state == "open") | .number')
+    open=$(grep -vxF "$number" <<<"$children" | grep -c . || true)
+  fi
+
   [ "$posted" = true ] || gh issue comment "$issue" --body-file "$file" >&2
   gh issue close "$issue" --reason "$reason" >&2
+  [ -z "$parent" ] || printf 'parent=%s\nopen=%d\n' "$parent" "$open"
 }
 
 # <command> <value>: fails unless the value is an issue number, digits only, naming the command.
@@ -645,8 +676,7 @@ case "$cmd ${1:-}" in
   "merge "*) [ $# -ge 1 ] || usage merge; merge_branch "$@" ;;
   "graph "*) [ $# -eq 1 ] || usage graph; graph "$1" ;;
   "claim "*) [ $# -eq 1 ] || usage claim; claim "$1" ;;
-  "resolve --not-planned") [ $# -eq 3 ] || usage resolve; resolve_issue "not planned" "$2" "$3" ;;
-  "resolve "*) [ $# -eq 2 ] || usage resolve; resolve_issue completed "$1" "$2" ;;
+  "resolve "*) resolve_issue "$@" ;;
   "ticket "*) ticket "$@" ;;
   "labels "*) [ $# -ge 1 ] || usage labels; ensure_labels "$@" ;;
   "hotspots "*) [ $# -le 2 ] || usage hotspots; hotspots "${1:-100}" "${2:-20}" ;;

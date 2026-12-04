@@ -22,8 +22,8 @@ setup() {
   # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST answers {}. A GET of a page of 100 sub_issues answers
   # $GH_API_JSON, one JSON array per page, of open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s
-  # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of
-  # issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
+  # blocked_by $GH_BLOCKERS_<n> or else $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent
+  # $GH_PARENT_JSON or else HTTP 404 as for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers $GH_USER_JSON or else the login "me". An
   # `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view` answers
   # $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT is set,
   # as gh 2.106 does beside its answer.
@@ -84,6 +84,9 @@ case "$1 $2" in
         n=${path%/dependencies/*} && blockers=GH_BLOCKERS_${n##*/}
         answer "${!blockers:-${GH_BLOCKERS_JSON:-[]}}" "$@" ;;
       GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
+      GET:*/parent)
+        [ -n "${GH_PARENT_JSON:-}" ] || { echo "gh: No parent issue found (HTTP 404)" >&2; exit 1; }
+        answer "$GH_PARENT_JSON" "$@" ;;
       GET:*/issues\?*per_page=100) answer "${GH_OPEN_ISSUES_JSON:-[]}" "$@" ;;
       GET:*/issues/*) answer "{\"id\":${path##*/}00}" "$@" ;;
       *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
@@ -1311,6 +1314,72 @@ issue close 12 --reason completed" ]
   run rflow resolve 12 "$BATS_TEST_TMPDIR/note.md"
   [ "$status" -eq 1 ]
   has "issue #12 is already closed"
+  [ ! -e "$CALLS" ]
+}
+
+@test "resolve --parent-label prints the parent and its other open sub-issues when the parent carries the label" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  GH_API_JSON="[$(child 12 open 0 0),$(child 13 open 0 0),$(child 14 closed 0 0)]
+[$(child 15 open 0 0)]"
+  export GH_API_JSON GH_PARENT_JSON='{"number":30,"labels":[{"name":"report:bug"},{"name":"type:batch"}]}'
+  run rflow resolve --parent-label type:batch 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+open=2" ]
+  [ "$(cat "$CALLS")" = "api repos/{owner}/{repo}/issues/12/parent --jq select(any(.labels[]; (.name | ascii_downcase) == (env.L | ascii_downcase))) | .number
+api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100 --jq .[] | select(.state == \"open\") | .number
+issue comment 12 --body-file $BATS_TEST_TMPDIR/note.md
+issue close 12 --reason completed" ]
+}
+
+@test "resolve --parent-label prints open=0 when the issue was its parent's last open sub-issue, matching the label ignoring case" {
+  echo "Not planned." >"$BATS_TEST_TMPDIR/note.md"
+  GH_API_JSON="[$(child 12 open 0 0),$(child 14 closed 0 0)]"
+  export GH_API_JSON GH_PARENT_JSON='{"number":30,"labels":[{"name":"Type:Batch"}]}'
+  run rflow resolve --not-planned --parent-label type:batch 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+open=0" ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason not planned" ]
+}
+
+@test "resolve --parent-label prints nothing for an issue with no parent, which GitHub answers with HTTP 404" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  run rflow resolve --parent-label type:batch 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "" ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
+  run ! grep -q sub_issues "$CALLS"
+}
+
+@test "resolve --parent-label prints nothing and reads no sub-issues when the parent lacks the label" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  GH_API_JSON="[$(child 13 open 0 0)]"
+  export GH_API_JSON GH_PARENT_JSON='{"number":30,"labels":[{"name":"type:map"}]}'
+  run rflow resolve --parent-label type:batch 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "" ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
+  run ! grep -q sub_issues "$CALLS"
+}
+
+@test "resolve --parent-label fails before commenting when the parent read fails for a reason other than no parent" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  export GH_PARENT_JSON='not json'
+  run rflow resolve --parent-label type:batch 12 "$BATS_TEST_TMPDIR/note.md"
+  [ "$status" -eq 1 ]
+  has "could not read the parent of issue #12"
+  run ! grep -q '^issue' "$CALLS"
+}
+
+@test "resolve takes --parent-label only with a label, an issue and a file" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  for args in "--parent-label 12 $BATS_TEST_TMPDIR/note.md" "12 $BATS_TEST_TMPDIR/note.md extra" "--other 12 $BATS_TEST_TMPDIR/note.md"; do
+    # shellcheck disable=SC2086 # each case is split into its arguments on purpose
+    run rflow resolve $args
+    [ "$status" -eq 1 ]
+    has "usage"
+  done
   [ ! -e "$CALLS" ]
 }
 
