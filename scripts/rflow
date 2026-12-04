@@ -6,7 +6,8 @@
 #   call goes to gh directly, as references/commands.md says. Each step that takes judgement (a
 #   commit message, a conflict, a pull request body) stays with the agent and arrives here as an
 #   argument, a file or a run again once the agent has settled it.
-# - It takes what varies as an argument, and names no flow, label or file of its own.
+# - It takes what varies as an argument, and names no flow, label or file of its own, except model,
+#   which reads models.json and the plugin's agents/ (ADR 0006).
 # - Running it again after a crash or a fix reaches the same end state.
 # - Values the caller reuses go to stdout as key=value lines, and a list command (graph,
 #   hotspots) prints one row per item after any key=value lines, while `model` prints its one value
@@ -29,7 +30,7 @@ die() {
 # One line per command, each starting with two spaces and the command's name, so `usage` can find it.
 help() {
   cat <<EOF
-rflow <command>, where values print to stdout as key=value lines and errors to stderr.
+rflow <command>, where values print to stdout as key=value lines, except model's bare value, and errors to stderr.
 
   open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. A branch that no worktree holds starts new instead when its local commits are all on the default branch or in a merged pull request and a merged pull request took its tip on origin, which is deleted. Prints the status lines. <type> is ${TYPES// /|}.
   open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
