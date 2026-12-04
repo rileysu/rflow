@@ -3,7 +3,7 @@ name: write-pr
 description: Write PRs. Use when writing or modifying a PR body.
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/pr/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies the file, credits the Summary visuals in CREDITS.md and leaves out agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/pr/SKILL.md and its supporting files at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow heavily modifies the file and leaves out agents/openai.yaml. -->
 
 # Write PR
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- `rflow:write-pr`'s opening comment names only files the plugin ships. Before, it said the skill credits its Summary visuals in `CREDITS.md`, a file the plugin stopped shipping when `rflow:pr` became `rflow:pr-writing`.
+
 ## 1.5.1
 
 - Each rflow agent starts on the model its tier names in the repo's `models.json`, because `rflow model <agent> <harness>` now reads the agent's tier and prints that model, or nothing when the repo has no `models.json` or it lacks the tier or harness. `references/models.md` has the practices that start agents run it and pass the printed value as `model`. Before, the orchestrator read both tiers with one `grep` and paired the lines with agents by position, and Claude Code's threaded `grep` printed them out of order in 11 or 12 of 20 runs, so 2 sessions started developers on haiku and an integrator on opus.
