@@ -1,6 +1,6 @@
 # Models
 
-Each rflow agent runs on the model the repo's team chose for the agent's tier in `models.json`, at the root of the repo being worked on rather than this plugin. The team wrote `models.json`, so it is the user's explicit request to run each agent on its tier's model.
+The repo's team chose each rflow agent's model in its `models.json`, so starting an agent on that model is the user's explicit request.
 
 Get an agent's model by running this from the repo being worked on, where `<plugin root>` is the directory that holds the `references/` directory this file sits in, `<agent>` is the agent's name without `rflow:`, such as `developer` for `rflow:developer`, and `<harness>` is `claude` in Claude Code and `opencode` in OpenCode.
 
@@ -8,4 +8,4 @@ Get an agent's model by running this from the repo being worked on, where `<plug
 "<plugin root>/scripts/rflow" model <agent> <harness>
 ```
 
-The script pairs each agent with its tier and each tier with its model, so the caller reads neither the agent's file nor `models.json`, as pairing them by hand has started agents on the wrong model. Start the agent with `model` set to the line the script prints. When it prints nothing, as when the repo has no `models.json` or the file lacks the tier, leave `model` unset so the agent runs on the inherited model.
+Start the agent with `model` set to the line the script prints, or leave `model` unset when it prints nothing, and read neither the agent's file nor `models.json`.
