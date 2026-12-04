@@ -63,7 +63,27 @@ const references = readdirSync(join(repoRoot, "references")).map((name) => ({
   text: readFileSync(join(repoRoot, "references", name), "utf8"),
 }));
 
-const skillAndAgentIds = new Set([...skills, ...agents].map(({ id }) => id));
+/**
+ * Every doc about this repo, being `docs/`, the README, the LICENSE, the repo
+ * guidance and the plugin description.
+ * @type {readonly ProseFile[]}
+ */
+const repoDocs = [
+  ...readdirSync(join(repoRoot, "docs"), { recursive: true })
+    .filter((path) => path.endsWith(".md"))
+    .map((path) => join("docs", path)),
+  "README.md",
+  "LICENSE",
+  ".claude/CLAUDE.md",
+  "AGENTS.md",
+]
+  .map((path) => ({ id: path, text: readFileSync(join(repoRoot, path), "utf8") }))
+  .concat({
+    id: ".claude-plugin/plugin.json description",
+    text: JSON.parse(readFileSync(join(repoRoot, ".claude-plugin/plugin.json"), "utf8")).description,
+  });
+
+const skillAndAgentIds =new Set([...skills, ...agents].map(({ id }) => id));
 
 /** The paths `npm pack` would ship, relative to the repo root. */
 function packedPaths() {
@@ -126,6 +146,25 @@ test("no skill holds ${CLAUDE_ once substituted, and every plugin path it names 
     }
   }
   assert.ok(scriptCalls > 0, "found no script calls");
+});
+
+// Prose cites a command as `rflow <command>`, `scripts/rflow <command>` or a
+// script call such as "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" <command>. A title
+// such as setup's `rflow setup` is text for a branch name, not a command.
+test("each rflow command cited in prose is one rflow help lists", () => {
+  const help = execFileSync(join(repoRoot, "scripts", "rflow"), ["help"], { encoding: "utf8" });
+  const commands = new Set([...help.matchAll(/^ {2}([a-z]+)\b/gm)].map(([, command]) => command));
+  const cited = /(?:(?<!title )`(?:scripts\/)?rflow|\/scripts\/rflow") ([a-z][\w-]*)/g;
+  let citations = 0;
+
+  for (const { id, text } of [...skills, ...agents, ...references, ...repoDocs]) {
+    for (const [citation, command] of text.matchAll(cited)) {
+      assert.ok(commands.has(command), `${id} cites ${citation}, which rflow help does not list`);
+      citations += 1;
+    }
+  }
+  assert.ok(commands.has("open"), "read no commands from rflow help");
+  assert.ok(citations > 0, "found no rflow commands cited");
 });
 
 // The checkout holds files the package leaves out, such as .claude-plugin/, so a path
