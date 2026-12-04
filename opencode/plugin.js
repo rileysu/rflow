@@ -9,6 +9,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rewriteTable } from "./rewrite-table.js";
+import { toolActions } from "./tool-actions.js";
 
 /** @typedef {import("./rewrite-table.js").RewriteContext} RewriteContext */
 
@@ -124,25 +125,6 @@ function readSkill(skillDir) {
     content: rewrite(body, { pluginRoot: packageRoot, skillDir }),
   };
 }
-
-/**
- * The OpenCode permission actions each Claude Code tool name stands for.
- * Claude Code's Read reaches any path, so it also allows OpenCode's
- * `external_directory`, which an agent needs to read a sibling worktree.
- * @type {ReadonlyMap<string, readonly string[]>}
- */
-const toolActions = new Map([
-  ["Read", ["read", "external_directory"]],
-  ["Grep", ["grep"]],
-  ["Glob", ["glob"]],
-  ["Bash", ["shell"]],
-  ["Edit", ["edit"]],
-  ["Write", ["edit"]],
-  ["WebFetch", ["webfetch"]],
-  ["WebSearch", ["websearch"]],
-  ["Agent", ["subagent"]],
-  ["Skill", ["skill"]],
-]);
 
 /**
  * OpenCode permission rules for a Claude Code `tools` list. Without a list an

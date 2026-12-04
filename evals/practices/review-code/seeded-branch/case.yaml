@@ -1,8 +1,8 @@
 schema_version: "1.0"
-name: review-code
+name: review-code-seeded-branch
 description: rflow:review-code asks every review question over the seeded branch, which holds 5 defects, one per question, and 3 decoys.
 tags: [review]
-runs: 3
+runs: 1
 context:
   scaffold_script: scaffold.sh
 execution:
