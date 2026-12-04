@@ -13,7 +13,7 @@ The reference is `$ARGUMENTS`, an issue number or URL. Ask for one if it is empt
 
 This flow ships one issue as one pull request of code. Read `${CLAUDE_PLUGIN_ROOT}/references/tickets.md` for which issues ship one, what they hold and their kind, and `${CLAUDE_PLUGIN_ROOT}/references/commands.md` for how to call `rflow` and `gh`.
 
-1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. When it ships no pull request of its own, stop and name the issue that ships it, or `/rflow:plan <map>` for a map labelled `type:map`. Done when the issue ships its own pull request.
+1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. When it ships no pull request of its own, stop and name the issue that ships it, or `/rflow:plan <map>` for a map labelled `type:map`. For a Batch labelled `type:batch`, stop and name the command for each of its open Reports from `graph`, being `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`, each to run in a fresh session. Done when the issue ships its own pull request.
 
 2. Call the Skill tool with `rflow:start`, passing the issue's kind cut down to letters as the type and the issue title.
 

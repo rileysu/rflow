@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Plan work already decided in a docs worktree by grilling how to build it, recording glossary terms and ADRs, then publish it as a spec with tickets or as one ticket, and finish.
-argument-hint: <what to build | file path | issue | batch and finding number>
+argument-hint: <what to build | file path | issue | batch number>
 disable-model-invocation: true
 ---
 
@@ -15,9 +15,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Topic
 
-The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch and a finding number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
+The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch's number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-A Batch and a finding number plan that one finding and nothing else.
+A Batch's number lists its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, and the user picks one of them to plan. That one Report is the topic, and nothing else is.
 
 ## Reports
 
@@ -39,4 +39,4 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the finding needs no work and nothing is published.
 
-6. Call the Skill tool with `rflow:resolve-ticket` to resolve the topic when it is a Report or a Batch line. Done when `rflow:resolve-ticket` reports the topic resolved, or the topic is neither.
+6. Call the Skill tool with `rflow:resolve-ticket` to resolve the topic when it is a Report. Done when `rflow:resolve-ticket` reports the topic resolved, or the topic is not a Report.

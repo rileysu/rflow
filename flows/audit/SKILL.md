@@ -1,11 +1,11 @@
 ---
 name: audit
-description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as one Batch per report label, or as a Report when a label has one pick.
+description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as Reports under one Batch per report label, or as a lone Report when a label has one pick.
 argument-hint: "[path, area or git ref]"
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, moves the Explore questions and the deletion test to rflow:design-code, asks them through the Design question of rflow:review-code, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Batch tickets, or as a Report for a lone pick. -->
+<!-- Adapted from mattpocock/skills skills/engineering/improve-codebase-architecture/SKILL.md (the Explore questions and the deletion test) and skills/engineering/triage/SKILL.md (the check against known issues) at 49dd158 (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow scopes the audit with `rflow hotspots`, moves the Explore questions and the deletion test to rflow:design-code, asks them through the Design question of rflow:review-code, replaces the HTML report and grilling loop with a pick list in chat, marks known issues rather than holding them back, and publishes the picks as Reports under a Batch per report label, or as a lone Report when a label has one pick. -->
 
 # Audit
 
@@ -27,9 +27,9 @@ The audit asks the Bug, Design and Doc drift review questions, one per category,
 
 ## Known findings
 
-The audit files no finding the tracker already holds, being a known finding as the Reports section of `tickets.md` defines it, matched in the current repo. The pick list still shows such a finding, marked with that issue's number or with that Batch and line, so the user sees the audit found it.
+The audit files no finding the tracker already holds, being a known finding as the Reports section of `tickets.md` defines it, matched in the current repo. The pick list still shows such a finding, marked with that issue's number, so the user sees the audit found it.
 
-## Batches
+## Reports
 
 The audit publishes the picks in the current repo by the rule in the Reports section of `tickets.md`. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
 
@@ -39,10 +39,10 @@ The audit publishes the picks in the current repo by the rule in the Reports sec
 
 2. Call the Skill tool with `rflow:review-code` to ask the questions that Questions names over the scope's files in the current checkout. Done when its report holds a section for each question.
 
-3. Match each finding against the tracker as Known findings describes. Done when each finding has its matching issue number, Batch line or none.
+3. Match each finding against the tracker as Known findings describes. Done when each finding has its matching issue number or none.
 
 4. Show the pick list in chat, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known findings, report that the audit published nothing and stop.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Batches and Reports that Batches describes, with each finding as a line of its Batch or as its own Report. Done when each Batch and Report has printed its issue number.
+5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes, each Batch first and then each Report under it. Done when each Batch and Report has printed its issue number.
 
-6. Report each published issue's number and title, and the command for each finding. A Batch line runs as `/rflow:investigate <batch> <n>` for `report:bug` and `/rflow:plan <batch> <n>` for `report:request`, where `<batch>` is the Batch's issue number and `<n>` its finding number. A Report runs as `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user to run each command in a fresh session. Done when every published finding is listed with its command and the user has been told to run each in a fresh session.
+6. Report each published issue's number and title, and the command for each published Report, being `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user to run each command in a fresh session. Done when every published Report is listed with its command and the user has been told to run each in a fresh session.

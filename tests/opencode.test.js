@@ -552,7 +552,7 @@ test("the packed plugin holds every agent file", () => {
   for (const name of readdirSync(join(repoRoot, "agents"))) assert.ok(packed.has(`agents/${name}`), name);
 });
 
-// A Batch lists the findings one audit or retro picked under one report label,
+// A Batch holds the Reports one audit or retro picked under one report label,
 // and a Report holds one finding, so setup must create `type:batch`, each Batch
 // template must exist with its sections, and a Report's resolution keeps no
 // record of numbered findings.
@@ -568,8 +568,8 @@ test("the Labels section of the tickets reference has a type:batch row, so setup
 
 test("write-tickets and resolve-ticket each hold a batch.md template with its sections", () => {
   const sections = {
-    "practices/write-tickets/templates/batch.md": ["Findings", "Found during"],
-    "practices/resolve-ticket/templates/batch.md": ["Answer", "Issues"],
+    "practices/write-tickets/templates/batch.md": ["Found during"],
+    "practices/resolve-ticket/templates/batch.md": ["Answer"],
   };
 
   for (const [path, headings] of Object.entries(sections)) {

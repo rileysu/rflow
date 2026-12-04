@@ -1,11 +1,11 @@
 ---
 name: resolve-ticket
-description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket or a map, or one line of a Batch. Use when work on such an issue begins, and again when it or a Batch line resolves or is decided not planned.
+description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket, a map or a Batch. Use when work on such an issue begins, and again when it resolves or is decided not planned.
 ---
 
 # Resolve Ticket
 
-A ticket is resolved when its resolution comment holds the answer and the issue is closed. The comment is the only home of the answer, so anything that needs it links the ticket rather than copying it. This covers every issue that closes by comment, being every ticket type except Implementation, which resolves by merging, and every parent that `tickets.md` resolves by a comment. A Batch closes by comment too, as `tickets.md` describes.
+A ticket is resolved when its resolution comment holds the answer and the issue is closed. The comment is the only home of the answer, so anything that needs it links the ticket rather than copying it. This covers every issue that closes by comment, being every ticket type except Implementation, which resolves by merging, and every parent that `tickets.md` resolves by a comment.
 
 ## Definitions
 
@@ -35,16 +35,9 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 | Report | HITL | The published issues made from it, or the human's decision that it is not planned |
 | Map | HITL | The human's agreement to its answer and next steps |
 
-## Batch lines
+## Batch
 
-A Batch line is never claimed, so skip Claim. Tick the finding's line as `tickets.md` describes. Edit the Batch body through `gh` as `references/commands.md` describes for free text, editing that line, then sending the file back.
-
-```sh
-gh issue view '<batch number>' --json body --jq .body > '<body file>'
-gh issue edit '<batch number>' --body-file '<body file>'
-```
-
-When `tickets.md` says the Batch closes, resolve it with `batch.md` from the templates, as Record describes, naming each issue published from its lines. Done when the line is ticked and the Batch is open or closed as `tickets.md` says.
+After a Report resolves, read its parent with `gh api 'repos/{owner}/{repo}/issues/<report number>/parent' --jq .number`. When the parent carries `type:batch` and `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'` prints `open=0`, resolve the Batch as the Record section describes, with the Batch's number and `batch.md` from the templates. Done when the Report's parent has been read and, when it is a Batch with no open Report, the Batch is resolved.
 
 ## Docs worktree
 
