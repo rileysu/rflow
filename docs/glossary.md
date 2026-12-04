@@ -17,12 +17,16 @@ The program that runs the flows, being Claude Code or OpenCode.
 _Avoid_: Host, runtime, client, agent
 
 **Audit**:
-A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker as at most one bug Report and one request Report.
+A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker in a Batch for each report label.
 _Avoid_: Sweep, survey, scan
 
 **Retro**:
-A flow that reads the current session for moments where the agent struggled and logs the environment fixes the user picks to the issue tracker.
+A flow that reads the current session for moments where the agent struggled and logs the environment fixes the user picks to the issue tracker in a Batch for each report label and owning repo.
 _Avoid_: Retrospective, postmortem, session review
+
+**Batch**:
+An issue, labelled `type:batch`, that lists the findings one audit or retro picked under one report label in one repo, each as a checklist line that one session takes up and ticks with a link to the work it became or the reason it needs none.
+_Avoid_: Audit parent, epic, tracking issue, dashboard
 
 **Environment**:
 The docs, steering files, automated checks and tools an agent works with in a repo, apart from the product code a session changes.
@@ -30,7 +34,7 @@ _Avoid_: Setup, tooling, harness
 
 **Finding**:
 One problem a reviewer reports in an audit or a code review, or a retro reports from a session, carrying a location, a severity and the evidence its question demands.
-_Avoid_: Issue, problem, defect
+_Avoid_: Issue, problem, defect, lead
 
 **Review question**:
 One aspect of a scope that a code review or an audit asks one reviewer to judge, being Standards, Design, Spec, Bug or Doc drift, each defined once in the review-code practice.
