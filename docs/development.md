@@ -15,8 +15,8 @@
 | Validate the Claude Code plugin | `claude plugin validate . --strict` |
 | Run the OpenCode plugin tests | `node --test` |
 | Try the flows from this checkout | `claude --plugin-dir .` |
-| Run the review eval suite in `evals/`, from a terminal since the first run asks to trust the plugin | `claude plugin eval . --scaffold --allow-tools Bash Edit Write --ablation none --judge-model sonnet --no-publish --keep-temp` |
-| Run one case once, the cheapest check | Add `--case review-code --runs 1` to the suite command |
+| Run the review eval suite in `evals/`, from a terminal since the first run asks to trust the plugin | `claude plugin eval . --scaffold --allow-tools Bash Edit Write --ablation none --judge-model sonnet --no-publish --keep-temp --runs 1 --max-cost-usd 3` |
+| Run one case, after a failure or to compare one change | Add `--case <case name>` to the suite command |
 | Summarize a suite run as `evals/baseline.md` records it | `node evals/summarize.js evals/results/<timestamp>` |
 
 ## Standards
@@ -39,5 +39,5 @@
 - Script tests live in `tests/rflow.bats`, where `setup` builds a repo with a bare remote and a fake `gh`. Copy an existing `@test` that calls the same command.
 - OpenCode plugin tests live in `tests/opencode.test.js` and call the plugin's `setup` with a fake `ctx`.
 - The review eval suite tests flow prose by running it (ADR 0001). Its fixture in `evals/fixture/` is a seeded branch with one defect per review question and 3 decoys, which `tests/evals.test.js` checks, and each case's graders name the defects and decoys.
-- A change to `practices/review-code`, `agents/reviewer.md` or the review loop of `flows/implement` runs the suite and compares its summary with `evals/baseline.md`. The suite runs only locally, for the reason ADR 0001 gives, and the Cost column that `node evals/summarize.js` prints holds the cost of each case run. Add `--max-cost-usd <usd>` to cap a run. `--keep-temp` keeps each run's trace, which the summary needs for tokens and review rounds. The `implement-review-loop` case needs a git that the eval sandbox can run, so on macOS, where `/usr/bin/git` hands off to the Command Line Tools that the sandbox refuses to read, it stops before its review.
+- A change to `practices/review-code`, `agents/reviewer.md` or the review loop of `flows/implement` runs the suite once before its pull request opens and compares its summary with `evals/baseline.md`, and a change that touches no prose a case covers skips it. The suite runs only locally, for the reason ADR 0001 gives, and the Cost column that `node evals/summarize.js` prints holds the cost of each case run. A failed case is read from its trace and rerun at most twice to tell a flake from a regression. `--keep-temp` keeps each run's trace, which the summary needs for tokens and review rounds. The `implement-review-loop` case needs a git that the eval sandbox can run, so on macOS, where `/usr/bin/git` hands off to the Command Line Tools that the sandbox refuses to read, it stops before its review.
 - Before pushing, run the shellcheck, bats, validate and `node --test` rows of Commands. CI in `.github/workflows/ci.yml` runs the same four on ubuntu-24.04, with shellcheck pinned to 0.11.0, bats to 1.13.0 and Claude Code to 2.1.300.
