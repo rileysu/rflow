@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { repoRoot, splitFrontmatter } from "./repo.js";
+import { agentFiles, repoRoot } from "./repo.js";
 
-/** The Claude Code tools the frontmatter of the agent in `agents/<name>.md` lists. */
+/** The Claude Code tools the frontmatter of the agent `rflow:<name>` lists. */
 function agentTools(name) {
-  const { frontmatter } = splitFrontmatter(readFileSync(join(repoRoot, "agents", `${name}.md`), "utf8"));
-  return /^tools: (.*)$/m.exec(frontmatter)[1].split(",").map((tool) => tool.trim());
+  const { tools } = agentFiles.find(({ id }) => id === `rflow:${name}`);
+  assert.ok(tools, `rflow:${name} lists no tools, so it holds every tool`);
+  return tools;
 }
 
 /** The tools the researcher holds beyond the reviewer's tools for reading the repo. */

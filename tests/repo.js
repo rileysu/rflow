@@ -1,8 +1,8 @@
 // Reads the repo as the node tests see it, so each test file finds skills,
-// frontmatter and the packed plugin the same way.
+// agents, frontmatter and the packed plugin the same way.
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,3 +41,28 @@ export function splitFrontmatter(text) {
   const [, frontmatter = "", body = text] = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text) ?? [];
   return { frontmatter, body };
 }
+
+/**
+ * One agent file as it sits in `agents/`.
+ * @typedef {object} AgentFile
+ * @property {string} id `rflow:<file name>`
+ * @property {string} name
+ * @property {string} description
+ * @property {string[] | undefined} tools the Claude Code tools its frontmatter lists, or undefined when it lists none
+ * @property {string} body the text after its frontmatter
+ */
+
+/** @type {readonly AgentFile[]} */
+export const agentFiles = readdirSync(join(repoRoot, "agents"))
+  .filter((name) => name.endsWith(".md"))
+  .map((name) => {
+    const { frontmatter, body } = splitFrontmatter(readFileSync(join(repoRoot, "agents", name), "utf8"));
+    const field = (key) => new RegExp(`^${key}: (.*)$`, "m").exec(frontmatter)?.[1];
+    return {
+      id: `rflow:${basename(name, ".md")}`,
+      name: field("name"),
+      description: field("description"),
+      tools: field("tools")?.split(",").map((tool) => tool.trim()),
+      body,
+    };
+  });

@@ -8,7 +8,7 @@ import { basename, dirname, join } from "node:path";
 
 import plugin from "../opencode/plugin.js";
 import { toolActions } from "../opencode/tool-actions.js";
-import { childDirectories, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
+import { agentFiles, childDirectories, packedFiles, repoRoot } from "./repo.js";
 
 /** Parses a JSON file named relative to the repo root. */
 const readJson = (path) => JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
@@ -90,31 +90,6 @@ const rflowSkillFiles = new Map(
   ),
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
-
-/**
- * One agent file as it sits in `agents/`.
- * @typedef {object} AgentFile
- * @property {string} id `rflow:<file name>`
- * @property {string} name
- * @property {string} description
- * @property {string[] | undefined} tools the Claude Code tools its frontmatter lists, or undefined when it lists none
- * @property {string} body the text after its frontmatter
- */
-
-/** @type {readonly AgentFile[]} */
-const agentFiles = readdirSync(join(repoRoot, "agents"))
-  .filter((name) => name.endsWith(".md"))
-  .map((name) => {
-    const { frontmatter, body } = splitFrontmatter(readFileSync(join(repoRoot, "agents", name), "utf8"));
-    const field = (key) => new RegExp(`^${key}: (.*)$`, "m").exec(frontmatter)?.[1];
-    return {
-      id: `rflow:${basename(name, ".md")}`,
-      name: field("name"),
-      description: field("description"),
-      tools: field("tools")?.split(",").map((tool) => tool.trim()),
-      body,
-    };
-  });
 
 before(() => {
   // OpenCode starts plugins from the user's project, never the plugin root.
