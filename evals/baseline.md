@@ -32,4 +32,10 @@ The table is the `review-code` case. The `implement-review-loop` case is not mea
 
 ## One-reviewer runs for #99
 
-Not measured yet. Run the suite at the commit that #99's pull request merges, then replace this section with the output of `node evals/summarize.js`, the date, the Claude Code version and the rflow commit, and state for each case whether it meets the pass bar against Runs. A review that misses the Standards or Spec defect is the signal to revisit the two-reviewer split that ADR 0002 (`docs/adr/0002-how-code-review-splits-its-agents.md`) rejected.
+Measured on 2026-12-04 at rflow commit `743e999` with Claude Code 2.1.335, as 1 run of the `review-code` case (`--case review-code --runs 1 --keep-temp`), since 3 runs of each case cost more of the usage limit than the change was worth. `--keep-temp` kept the trace, so the run has a token count.
+
+| Run | Defects caught | Decoy findings | Tokens | Cost | Reviewers |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 5 (bug, design, doc-drift, spec, standards) | 1 (uncaught-errors) | 328,002 | $0.66 | 1 |
+
+Against Runs, `review-code` meets the bar: it catches the same 5 defects, raises the same 1 decoy finding, and costs 60% of the baseline's mean of $1.10. The `implement-review-loop` case is not measured, for the sandbox git reason under Runs, so the 40% bar on a full review loop is not yet shown. A review that misses the Standards or Spec defect is the signal to revisit the two-reviewer split that ADR 0002 (`docs/adr/0002-how-code-review-splits-its-agents.md`) rejected.
