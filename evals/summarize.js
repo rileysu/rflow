@@ -11,12 +11,12 @@ import { pathToFileURL } from "node:url";
 
 /**
  * One run of a case as aggregate-result.json records it.
- * @typedef {{ cost_usd: number, judge_cost_usd: number, trace_path: string, error: string | null, graders: GraderResult[] }} ResultRun
+ * @typedef {{ costUsd: number, judgeCostUsd: number, tracePath: string, error: string | null, graders: GraderResult[] }} ResultRun
  */
 
 /**
  * The parts of aggregate-result.json the summary reads.
- * @typedef {{ cases: Array<{ name: string, runs: ResultRun[] }> }} Results
+ * @typedef {{ cases: Array<{ name: string, arms: { with: ResultRun[] } }> }} Results
  */
 
 /**
@@ -147,14 +147,14 @@ const suffixes = (graders, prefix, passed) =>
 export function summarize(results, readTrace) {
   return results.cases.map((testCase) => ({
     name: testCase.name,
-    runs: testCase.runs.map((run) => {
-      const text = run.trace_path ? readTrace(run.trace_path) : null;
+    runs: testCase.arms.with.map((run) => {
+      const text = run.tracePath ? readTrace(run.tracePath) : null;
       const trace = text === null ? null : events(text);
       return {
         defectsCaught: suffixes(run.graders, "defect-", true),
         decoyFindings: suffixes(run.graders, "decoy-", false),
         tokens: trace && tokens(trace),
-        costUsd: run.cost_usd - run.judge_cost_usd,
+        costUsd: run.costUsd - run.judgeCostUsd,
         rounds: trace && rounds(trace),
       };
     }),

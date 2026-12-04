@@ -4,7 +4,7 @@ What the review design before spec #97 measured on this suite, under Runs, and w
 
 ## Pass bar for #99
 
-Against this baseline, the new design catches at least as many seeded defects, raises at most 1 finding on the decoys, and spends at most 40% of the tokens of the `implement-review-loop` case.
+Against this baseline, the new design catches at least as many seeded defects, raises at most 1 finding on the decoys, and spends at most 40% of the tokens of the `implement-review-loop` case. `claude plugin eval` deletes each run's trace once the suite ends, so tokens read `n/a`, and the bar compares the Cost column instead, which leaves out the judge and holds for the same models.
 
 ## Fixture
 
@@ -19,8 +19,17 @@ Every build of `evals/fixture/` gives the same commits, so the scopes below comp
 
 ## Runs
 
-Not measured yet. The session that built the suite ran under a worktree isolation hook that refuses every shell command holding the word `eval`, so `claude plugin eval` could not start, and no numbers were recorded. Check out commit `b2e4857`, the last commit before #99 changed the review design, run the suite from a terminal with the development guide's command, then replace this section with the output of `node evals/summarize.js`, the date and the Claude Code version.
+Measured on 2026-12-04 at rflow commit `b2e4857`, the last commit before #99 changed the review design, with Claude Code 2.1.335, 3 runs a case. The whole suite cost $4.51 including the judge.
+
+| Run | Defects caught | Decoy findings | Cost |
+| --- | --- | --- | --- |
+| 1 | 5 (bug, design, doc-drift, spec, standards) | 1 (uncaught-errors) | $1.06 |
+| 2 | 5 (bug, design, doc-drift, spec, standards) | 1 (uncaught-errors) | $1.16 |
+| 3 | 5 (bug, design, doc-drift, spec, standards) | 1 (uncaught-errors) | $1.08 |
+| Mean | 5 | 1 | $1.10 |
+
+The table is the `review-code` case. The `implement-review-loop` case is not measured. Each of its runs stopped at step 4 after $0.19, because the eval sandbox refuses to read the git that `/usr/bin/git` hands off to under `/Library/Developer/CommandLineTools`, so `rflow status` found no repository and no review round started. Measuring it needs a git the sandbox can run.
 
 ## One-reviewer runs for #99
 
-Not measured yet, for the same reason as Runs. Run the suite at the commit that #99's pull request merges, then replace this section with the output of `node evals/summarize.js`, the date, the Claude Code version and the rflow commit, and state for each case whether it meets the pass bar against Runs. A review that misses the Standards or Spec defect is the signal to revisit the two-reviewer split that ADR 0002 (`docs/adr/0002-how-code-review-splits-its-agents.md`) rejected.
+Not measured yet. Run the suite at the commit that #99's pull request merges, then replace this section with the output of `node evals/summarize.js`, the date, the Claude Code version and the rflow commit, and state for each case whether it meets the pass bar against Runs. A review that misses the Standards or Spec defect is the signal to revisit the two-reviewer split that ADR 0002 (`docs/adr/0002-how-code-review-splits-its-agents.md`) rejected.

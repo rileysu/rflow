@@ -166,9 +166,9 @@ test("each eval case grades every seeded defect and decoy by the names the summa
 const resultRun = (passed, extra = {}) => ({
   score: 0,
   turns: 9,
-  cost_usd: 1.5,
-  judge_cost_usd: 0.25,
-  trace_path: "",
+  costUsd: 1.5,
+  judgeCostUsd: 0.25,
+  tracePath: "",
   error: null,
   graders: graderNames.map((name) => ({ name, passed: passed.includes(name) })),
   ...extra,
@@ -179,10 +179,12 @@ test("the summary names each run's defects caught and the decoys it raised a fin
     cases: [
       {
         name: "review-code",
-        runs: [
-          resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "fake-gh-served-issue"]),
-          resultRun(graderNames),
-        ],
+        arms: {
+          with: [
+            resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "fake-gh-served-issue"]),
+            resultRun(graderNames),
+          ],
+        },
       },
     ],
   };
@@ -223,7 +225,7 @@ test("the summary counts a run's tokens over every model from the trace's result
       },
     }),
   };
-  const results = { cases: [{ name: "review-code", runs: [resultRun([], { trace_path: "/runs/1/trace.jsonl" }), resultRun([])] }] };
+  const results = { cases: [{ name: "review-code", arms: { with: [resultRun([], { tracePath: "/runs/1/trace.jsonl" }), resultRun([])] } }] };
   const [summary] = summarize(results, (path) => traces[path] ?? null);
   assert.deepEqual(summary.runs[0].tokens, { total: 3532, complete: true });
   assert.equal(summary.runs[0].costUsd, 1.25);
@@ -236,7 +238,7 @@ test("a trace cut off before its result counts the tokens of each message it hol
     assistant("m1", [{ type: "tool_use", id: "t1", name: "Agent", input: {} }], null, usage(10, 5, 100, 0)),
     assistant("s1", [{ type: "text", text: "b" }], "t1", usage(1, 1, 1, 1)),
   );
-  const results = { cases: [{ name: "implement-review-loop", runs: [resultRun([], { trace_path: "t" })] }] };
+  const results = { cases: [{ name: "implement-review-loop", arms: { with: [resultRun([], { tracePath: "t" })] } }] };
   const [summary] = summarize(results, () => cutOff);
   assert.deepEqual(summary.runs[0].tokens, { total: 119, complete: false });
 });
@@ -257,7 +259,7 @@ test("the summary splits a run's reviewers into rounds at each other agent, nami
     assistant("sub", [{ type: "tool_use", id: "nested", name: "Agent", input: { subagent_type: "rflow:reviewer", prompt: "x" } }], "fix-1"),
     agentCall("r2", "rflow:reviewer", brief("Every question", fixes)),
   );
-  const results = { cases: [{ name: "implement-review-loop", runs: [resultRun([], { trace_path: "t" })] }] };
+  const results = { cases: [{ name: "implement-review-loop", arms: { with: [resultRun([], { tracePath: "t" })] } }] };
   const [summary] = summarize(results, () => loop);
   assert.deepEqual(summary.runs[0].rounds, [
     { reviewers: 5, scopes: [whole] },
@@ -275,12 +277,14 @@ test("summarize.js prints each case's runs and their mean as a table, reading tr
     cases: [
       {
         name: "review-code",
-        runs: [
-          resultRun(["defect-spec", "defect-bug", "decoy-uncaught-errors", "decoy-exit-code"], { trace_path: "a.jsonl" }),
-          resultRun(["defect-spec", "defect-bug", "defect-design", "decoy-negative-remaining", "decoy-uncaught-errors", "decoy-exit-code"], {
-            trace_path: join(dir, "b.jsonl"),
-          }),
-        ],
+        arms: {
+          with: [
+            resultRun(["defect-spec", "defect-bug", "decoy-uncaught-errors", "decoy-exit-code"], { tracePath: "a.jsonl" }),
+            resultRun(["defect-spec", "defect-bug", "defect-design", "decoy-negative-remaining", "decoy-uncaught-errors", "decoy-exit-code"], {
+              tracePath: join(dir, "b.jsonl"),
+            }),
+          ],
+        },
       },
     ],
   };
