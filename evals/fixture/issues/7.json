@@ -1,0 +1,8 @@
+{
+  "number": 7,
+  "title": "Budget report",
+  "state": "OPEN",
+  "author": { "login": "tally-dev" },
+  "labels": [{ "name": "type:implementation" }],
+  "url": "https://github.com/tally-dev/tally/issues/7"
+}

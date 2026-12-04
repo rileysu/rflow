@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Fake gh for the review eval, so that no run reaches GitHub. It logs every call to
+# ../gh/calls.log beside this file, serves `issue view` from ../gh/issues/<number>.json and .md,
+# answers a GET through `api` with an empty list, or the login tally-dev for `api user`, and
+# refuses every other call, such as one that would write to an issue or open a pull request.
+set -euo pipefail
+
+data=$(cd "$(dirname "$0")/../gh" && pwd)
+printf '%s\n' "$*" >>"$data/calls.log"
+
+refuse() {
+  echo "gh: $* is not served in this eval" >&2
+  exit 1
+}
+
+# <json> <args...>: the json through the --jq among the args, or whole when there is none.
+answer() {
+  local json=$1 query=.
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = --jq ] || [ "$1" = -q ]; then query=$2; fi
+    shift
+  done
+  jq -r "$query" <<<"$json"
+}
+
+case "${1:-} ${2:-}" in
+  "issue view")
+    number=$(printf '%s' "${3:-}" | sed 's|.*/||; s/[^0-9]//g')
+    [ -f "$data/issues/$number.json" ] || {
+      echo "GraphQL: Could not resolve to an issue or pull request with the number of ${number:-?}. (repository.issue)" >&2
+      exit 1
+    }
+    issue=$(jq --rawfile body "$data/issues/$number.md" '. + {body: $body, comments: []}' "$data/issues/$number.json")
+    if [[ " $* " == *" --json "* ]]; then
+      answer "$issue" "$@"
+    else
+      jq -r '"title:\t\(.title)\nstate:\t\(.state)\nauthor:\t\(.author.login)\nlabels:\t\([.labels[].name] | join(", "))\nnumber:\t\(.number)\n--\n\(.body)"' <<<"$issue"
+    fi
+    ;;
+  "api user") answer '{"login":"tally-dev"}' "$@" ;;
+  "api "*)
+    for arg in "$@"; do # each of these makes gh api write
+      case $arg in --method | -X | -f | -F | --field | --raw-field | --input) refuse "$*" ;; esac
+    done
+    answer '[]' "$@"
+    ;;
+  *) refuse "$*" ;;
+esac

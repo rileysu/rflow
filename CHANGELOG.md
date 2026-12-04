@@ -1,8 +1,12 @@
 # Changelog
 
-## 1.5.0
+## 1.6.0
 
 - `/rflow:audit` and `/rflow:retro` publish each finding you pick as its own Report, and group the Reports of one report label in one repo under one Batch, a `type:batch` issue that closes with a resolution comment once its last Report closes. A run that picks one finding under a label files it as a Report with no Batch. `rflow ticket --repo` takes `--parent` for a parent in that repo. `/rflow:investigate` and `/rflow:plan` take a Report, or a Batch whose open Reports they list for you to pick from, and work that one Report in the session. A known finding is one that matches an open issue or an issue closed as not planned. `/rflow:implement` stops on a Batch and names the command for each of its open Reports. `/rflow:audit` and `/rflow:retro` tell you to run each Report's command in a fresh session. `/rflow:investigate` stops without shipping or publishing when the finding waits on something only you can provide, and leaves the Report open. `/rflow:setup` creates the `type:batch` label. Before, an audit filed up to two Reports holding numbered leads, a retro filed each bug pick as its own Report and the rest as one Report per owning repo, and one investigate or plan session worked several leads in one context.
+
+## 1.5.0
+
+- `rflow:review-code` starts one `rflow:reviewer` per review, which answers every question asked in one context and reports only the findings its caller's signal bar names, keeping a section per question (ADR 0002, `docs/adr/0002-how-code-review-splits-its-agents.md`). `/rflow:implement` asks for findings rated Blocker or High, every Standards breach and Spec miss, and a Low finding only when it has a `Fix`, and runs at most two review rounds, where round 2 reviews only the commits of round 1's fix pass and confirms each round 1 finding resolved or dropped. Its fixer confirms each finding against its cited evidence before changing code and drops, with a reason, any finding it cannot confirm, and a dropped finding neither blocks nor counts as fixable. The findings you pick from the leftovers get one more round. `/rflow:audit` asks for every severity and starts one agent. Before, a review started one reviewer per question, so implement ran 5 reviewers and a fixer a round for up to 3 rounds plus 1, each round re-reviewing the whole branch, and audit ran 3 reviewers.
 
 ## 1.4.0
 
