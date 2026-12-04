@@ -17,7 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch and a finding number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another. A Batch with no finding number lists its unticked lines and asks the user for one. The finding number is the line's place among the Batch's checklist lines, counting ticked ones.
+A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another. When the topic is a Batch with no finding number, ask the user for one.
 
 ## Reports
 
@@ -25,7 +25,7 @@ Anything worth keeping that falls outside the topic can become a Report. Offer o
 
 ## Resolving
 
-Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. A Batch is not claimed, since its other lines stay open. The topic's Batch line is resolved through `rflow:resolve-ticket` once its work is published, or once the grill shows it needs no work.
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. The topic's Batch line is resolved through `rflow:resolve-ticket` once its work is published, or once the grill shows it needs no work.
 
 ## Process
 
@@ -39,4 +39,4 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.
 
-6. Resolve the topic when it is a Batch line, as Resolving describes, ticking the line with a link to the spec or ticket that resolves it or with the reason it needs no work. Done when the line reads `- [x]`, and the Batch is closed once no line is open.
+6. Resolve the topic when it is a Batch line, as Resolving describes, with a link to the spec or ticket that resolves it or the reason it needs no work. Done when `rflow:resolve-ticket` reports the line resolved.

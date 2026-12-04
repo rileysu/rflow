@@ -31,7 +31,7 @@ The audit files no finding the tracker already holds, being one that matches, by
 
 ## Batches
 
-The audit publishes the picks in the current repo by the rule in the Reports section of `tickets.md`: one Batch per report label, or a Report for a label that has one pick. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
+The audit publishes the picks in the current repo by the rule in the Reports section of `tickets.md`. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
 
 Each finding carries the finding as the reviewer wrote it, so that the session that takes it up only has to re-read the cited files. Its line gives its severity, its file and line at the ref Scope names, and its sources.
 
@@ -47,4 +47,4 @@ Each finding carries the finding as the reviewer wrote it, so that the session t
 
 5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Batches and Reports that Batches describes, with each finding as a line of its Batch or as its own Report. Done when each Batch and Report has printed its issue number.
 
-6. Report each published issue's number and title, and the command for each finding. A Batch line runs as `/rflow:investigate <batch> <n>` for `report:bug` and `/rflow:plan <batch> <n>` for `report:request`, where `<batch>` is the Batch's issue number and `<n>` the line's place in its list. A Report runs as `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user that running each command in this session keeps the reviewers' reports in context, so that flow starts from them. Done when every published finding is listed with its command and the user has been told to run each in this session.
+6. Report each published issue's number and title, and the command for each finding. A Batch line runs as `/rflow:investigate <batch> <n>` for `report:bug` and `/rflow:plan <batch> <n>` for `report:request`, where `<batch>` is the Batch's issue number and `<n>` its finding number. A Report runs as `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user to run each command in a fresh session, so that one finding's context never reaches another. Done when every published finding is listed with its command and the user has been told to run each in a fresh session.

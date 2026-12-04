@@ -15,13 +15,13 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Finding
 
-Investigate works exactly one finding in this session, so that no finding's context reaches another. A Batch with no finding number lists its unticked lines, read with `gh issue view '<number>' --json title,body`, and asks the user for one. The finding number is the line's place among the Batch's checklist lines, counting ticked ones.
+Investigate works exactly one finding in this session, so that no finding's context reaches another. Read the issue with `gh issue view '<number>' --json title,body,labels`, and when it is a Batch with no finding number, ask the user for one.
 
-A bug Report holds one finding, so it is the finding itself. Investigate's diagnosis of that finding is complete when it reaches the fix, or when it shows no broken behaviour and the line or Report resolves with the reason.
+The finding is the bug Report itself, or the Batch line its finding number names. Investigate's diagnosis of that finding is complete when it reaches the fix, or when it shows no broken behaviour and the finding resolves with the reason.
 
 ## Resolving
 
-Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins. A Batch is not claimed, since its other lines stay open. Resolve the Batch's finding line through `rflow:resolve-ticket` once its work is published, or once the diagnosis shows it needs no work.
+Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins. Resolve a Batch's finding line through `rflow:resolve-ticket` once its work is published, or once the diagnosis shows it needs no work.
 
 ## Process
 
@@ -41,4 +41,4 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title.
 
-7. Resolve the finding as Resolving describes, ticking the Batch line with a link to the published issue or the reason, or resolving the bug Report with the same. Done when the line or Report is resolved and the Batch is open or closed as its last line dictates.
+7. Resolve the finding as Resolving describes, with a link to each published issue or the reason it needs no work. Done when `rflow:resolve-ticket` reports the finding resolved.

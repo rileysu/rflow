@@ -617,15 +617,31 @@ test("a Batch closes with a resolution comment from its own template, naming the
   assert.match(repoText("practices/resolve-ticket/templates/batch.md"), /^## Issues$/m);
 });
 
-test("resolve-ticket ticks a Batch line and closes the Batch from the batch template once every line is ticked", async () => {
+test("resolve-ticket ticks a Batch line by the tickets reference and closes the Batch from the batch template", async () => {
   const resolveTicket = (await registeredSkills()).get("rflow:resolve-ticket").content;
 
-  assert.match(resolveTicket, /`- \[x\]`/);
+  assert.match(resolveTicket, /as `tickets\.md` describes/);
   assert.match(resolveTicket, /batch\.md/);
 });
 
-test("the tickets reference says a flow run on an open Batch offers only its unticked lines", () => {
-  assert.match(repoText("references/tickets.md"), /offers only its unticked lines/);
+// A rule the tickets reference states lives only there, so the skills that read
+// it keep their own steps and leave the Batch rules to the reference.
+test("the tickets reference states what a finding number means, the tick format and which lines a flow works", () => {
+  const reports = referenceSection("Reports");
+
+  assert.match(reports, /counting ticked ones/);
+  assert.match(reports, /`- \[ \]` with `- \[x\]`/);
+  assert.match(reports, /works only an unticked line/);
+  assert.match(reports, /offers only its unticked lines/);
+});
+
+test("investigate, plan and resolve-ticket leave the Batch rules to the tickets reference", () => {
+  for (const path of ["flows/investigate/SKILL.md", "flows/plan/SKILL.md", "practices/resolve-ticket/SKILL.md"]) {
+    const text = repoText(path);
+    assert.doesNotMatch(text, /counting ticked/, path);
+    assert.doesNotMatch(text, /`- \[x\]`/, path);
+    assert.doesNotMatch(text, /lists its unticked lines/, path);
+  }
 });
 
 test("investigate and plan each take a Batch and a finding number and name the finding they work", async () => {

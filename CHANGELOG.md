@@ -2,7 +2,7 @@
 
 ## 1.5.0
 
-- `/rflow:audit` and `/rflow:retro` publish the findings you pick as one Batch per report label and owning repo, each finding a checklist line, or as a Report when a label has one pick, and a Report holds one finding. `/rflow:investigate` and `/rflow:plan` take a Batch and a finding number, or a Report, and work that one finding in the session, ticking its Batch line with a link to the ticket or spec it became or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked, and a flow run on an open Batch offers its unticked lines. `/rflow:setup` creates the `type:batch` label. Before, an audit or retro filed up to two Reports holding numbered leads, and one investigate or plan session worked several of them in one context.
+- `/rflow:audit` and `/rflow:retro` publish the findings you pick as one Batch per report label and owning repo, each finding a checklist line, or as a Report when a label has one pick, and a Report holds one finding. `/rflow:investigate` and `/rflow:plan` take a Batch and a finding number, or a Report, and work that one finding in the session, ticking its Batch line with a link to the ticket or spec it became or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked, and a flow works only an unticked line. `/rflow:audit` tells you to run each finding's command in a fresh session. `/rflow:setup` creates the `type:batch` label. Before, an audit or retro filed up to two Reports holding numbered leads, and one investigate or plan session worked several of them in one context.
 
 ## 1.4.0
 

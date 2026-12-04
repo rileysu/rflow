@@ -54,13 +54,10 @@ A Report is an unsubstantiated finding. It says what someone saw or wants, in th
 
 A report goes to the repo that owns the fix, so one about rflow's own flows, practices or script goes to the repo that the `repository` field of `package.json` names, at the plugin root that holds this `references/` folder.
 
-A Batch is an issue labelled `type:batch` and with the report label of the findings it holds. It lists the findings that one audit or retro picked under that label in one repo, so it is not a parent: it holds no sub-issues and carries no session label. Each finding is one checklist line, carrying the finding as the reviewer wrote it, with its severity, its file and line at the ref it was read at, and its sources. Two findings share a line only when their evidence names one cause.
+A Batch is an issue labelled `type:batch` and the report label of the findings it holds, and it carries only those two labels. It lists the findings that one audit or retro picked under that label in one repo, each as one checklist line of its body rather than as a sub-issue, which keeps it out of the Parents section. A line carries the finding as the reviewer wrote it, with its severity, its file and line at the ref it was read at, and its sources. Two findings share a line only when their evidence names one cause.
 
-An audit or retro files its picks in one repo as Batches, one per report label. A run that picks only one finding under a label files that finding as a Report instead.
+An audit or retro files its picks as one Batch per report label in each repo that owns a pick's fix. A run that picks only one finding under a label in a repo files that finding as a Report instead.
 
-- The audit files each pick that claims broken behaviour in one `report:bug` Batch and each other pick in one `report:request` Batch, both in the current repo.
-- The retro files its picks as one `report:bug` Batch and one `report:request` Batch per owning repo, so a pick whose fix lands in another repo goes to a Batch in that repo.
+A finding number names a Batch line by its place among the Batch's checklist lines, counting ticked ones, so it stays the same as other lines are ticked. A flow works only an unticked line, so a flow run on an open Batch offers only its unticked lines. A flow resolves a line by ticking it, replacing its `- [ ]` with `- [x]` and adding a link to the ticket or spec it became, or the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked.
 
-A flow resolves a Batch line by ticking it, `- [x]`, with a link to the ticket or spec it became, or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked, and a flow run on an open Batch offers only its unticked lines.
-
-The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and line number. That flow substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.
+The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and finding number. That flow substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.
