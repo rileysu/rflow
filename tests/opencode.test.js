@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import plugin from "../opencode/plugin.js";
+import { toolActions } from "../opencode/tool-actions.js";
 import { childDirectories, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
 
 /** Parses a JSON file named relative to the repo root. */
@@ -322,25 +323,6 @@ test("every agent in agents/ registers as an rflow:<file name> subagent with its
   }
 });
 
-/**
- * The OpenCode permission actions that let an agent use each Claude Code tool.
- * Claude Code's Read reaches any path, which in OpenCode also takes
- * `external_directory`.
- * @type {ReadonlyMap<string, readonly string[]>}
- */
-const opencodeActions = new Map([
-  ["Read", ["read", "external_directory"]],
-  ["Grep", ["grep"]],
-  ["Glob", ["glob"]],
-  ["Bash", ["shell"]],
-  ["Edit", ["edit"]],
-  ["Write", ["edit"]],
-  ["WebFetch", ["webfetch"]],
-  ["WebSearch", ["websearch"]],
-  ["Agent", ["subagent"]],
-  ["Skill", ["skill"]],
-]);
-
 // An agent reaches in OpenCode only what its Claude Code tools list allows it, so
 // the reviewer cannot edit and no agent delegates unless it lists Agent.
 test("an agent's tools list becomes deny-all plus an allow for each action of each listed tool", async () => {
@@ -353,8 +335,8 @@ test("an agent's tools list becomes deny-all plus an allow for each action of ea
       continue;
     }
     const expected = new Set(tools.flatMap((tool) => {
-      assert.ok(opencodeActions.has(tool), `${id} lists ${tool}, which no OpenCode action stands for`);
-      return opencodeActions.get(tool);
+      assert.ok(toolActions.has(tool), `${id} lists ${tool}, which no OpenCode action stands for`);
+      return toolActions.get(tool);
     }));
     assert.deepEqual(deny, { action: "*", resource: "*", effect: "deny" }, id);
     for (const rule of allows) assert.deepEqual({ ...rule, action: "" }, { action: "", resource: "*", effect: "allow" }, id);
