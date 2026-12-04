@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Each rflow agent starts on the model its tier names in the repo's `models.json`, because `rflow model <agent> <harness>` now reads the agent's tier and prints that model, or nothing when the repo has no `models.json` or it lacks the tier or harness. `references/models.md` has the practices that start agents run it and pass the printed value as `model`. Before, the orchestrator read both tiers with one `grep` and paired the lines with agents by position, and Claude Code's threaded `grep` printed them out of order in 11 or 12 of 20 runs, so 2 sessions started developers on haiku and an integrator on opus.
+
 ## 1.5.0
 
 - `rflow:review-code` starts one `rflow:reviewer` per review, which answers every question asked in one context and reports only the findings its caller's signal bar names, keeping a section per question (ADR 0002, `docs/adr/0002-how-code-review-splits-its-agents.md`). `/rflow:implement` asks for findings rated Blocker or High, every Standards breach and Spec miss, and a Low finding only when it has a `Fix`, and runs at most two review rounds, where round 2 reviews only the commits of round 1's fix pass and confirms each round 1 finding resolved or dropped. Its fixer confirms each finding against its cited evidence before changing code and drops, with a reason, any finding it cannot confirm, and a dropped finding neither blocks nor counts as fixable. The findings you pick from the leftovers get one more round. `/rflow:audit` asks for every severity and starts one agent. Before, a review started one reviewer per question, so implement ran 5 reviewers and a fixer a round for up to 3 rounds plus 1, each round re-reviewing the whole branch, and audit ran 3 reviewers.

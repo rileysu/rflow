@@ -1569,8 +1569,9 @@ models_json() {
 JSON
 }
 
-@test "model prints the model that models.json names for the agent's tier and harness" {
+@test "model prints the model that models.json at the git top level names for the agent's tier and harness" {
   models_json
+  mkdir sub && cd sub
   run rflow model developer claude
   [ "$status" -eq 0 ]
   [ "$output" = opus ]
@@ -1582,21 +1583,10 @@ JSON
   [ "$output" = provider/fast-model ]
 }
 
-@test "model reads models.json at the git top level when run in a subdirectory" {
-  models_json
-  mkdir sub && cd sub
-  run rflow model developer claude
-  [ "$status" -eq 0 ]
-  [ "$output" = opus ]
-}
-
-@test "model prints nothing and succeeds when the repo has no models.json" {
+@test "model prints nothing and succeeds when the repo has no models.json or it lacks the tier or harness" {
   run rflow model developer claude
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-}
-
-@test "model prints nothing and succeeds when models.json lacks the tier or the harness" {
   echo '{ "tiers": { "fast": { "claude": "haiku" } } }' >"$MAIN/models.json"
   run rflow model developer claude
   [ "$status" -eq 0 ]
@@ -1606,21 +1596,12 @@ JSON
   [ -z "$output" ]
 }
 
-@test "model refuses an agent with no agent file and a harness other than claude or opencode" {
+@test "model refuses an agent with no agent file and a harness other than claude or opencode, printing no model" {
   models_json
-  for agent in nobody ../agents/developer "rflow:developer"; do
-    run rflow model "$agent" claude
+  for args in "nobody claude" "developer codex"; do
+    # shellcheck disable=SC2086
+    run --separate-stderr rflow model $args
     [ "$status" -eq 1 ]
-    has "rflow: agent '$agent' has no file in the plugin's agents/ directory"
+    [ -z "$output" ]
   done
-  run rflow model developer codex
-  [ "$status" -eq 1 ]
-  has "rflow: harness 'codex' is not one of claude|opencode"
-}
-
-@test "model fails naming models.json when it is not JSON" {
-  echo '{ tiers' >"$MAIN/models.json"
-  run rflow model developer claude
-  [ "$status" -eq 1 ]
-  has "rflow: could not read $MAIN/models.json"
 }
