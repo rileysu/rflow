@@ -1,3 +1,3 @@
 ## Answer
 
-<that the Batch's last open Report closed, in one line linking that Report, since GitHub lists every Report under the Batch>
+<that no Report under the Batch is open, in one line linking the Report whose close left none open when this session closed one, since GitHub lists every Report under the Batch>

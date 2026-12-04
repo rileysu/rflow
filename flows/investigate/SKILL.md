@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Investigate
 
-The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees, and ask the user to pick one of those that the Reports section of `tickets.md` offers. Done when one bug Report is chosen.
+The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to pick a Report from it, and stop when it closes the Batch instead. Done when one bug Report is chosen, or the Batch is closed.
 
 ## Definitions
 
@@ -25,7 +25,7 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short bug title. Done when `rflow status` prints the worktree's branch.
 
-2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the finding. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. When the finding waits on something only the user can provide, leave the Report as the Reports section of `tickets.md` describes, posting the comment with `gh issue comment '<number>' --body-file '<file>'` and removing this session's claim with `gh issue edit '<number>' --remove-assignee '@me'`, then call the Skill tool with `rflow:finish` to ship the terms and decisions already committed, and stop. Done when the finding holds all four in the conversation, shows no broken behaviour with the evidence that showed it, or waits on something only the user can provide and `rflow:finish` has reported.
+2. Call the Skill tool three times, for `rflow:diagnose-bugs`, `rflow:document-domain` and `rflow:document-decisions`, and run the diagnosing phases from Build a feedback loop through Instrument on the finding. The Fix + regression test phase belongs to the implementation that follows the tickets. Commit each glossary term and ADR as it is written, with a message naming the term or decision. When the finding waits on something only the user can provide, call the Skill tool with `rflow:resolve-ticket` to leave the Report waiting, then call the Skill tool with `rflow:finish` to ship the terms and decisions already committed, and stop. Done when the finding holds all four in the conversation, shows no broken behaviour with the evidence that showed it, or waits on something only the user can provide and `rflow:finish` has reported.
    - the red loop command and its redacted output
    - the minimised repro
    - the hypothesis an Instrument probe confirmed, with the probe's evidence

@@ -1,6 +1,6 @@
 # Tickets
 
-A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets. Use `rflow:resolve-ticket` when resolving any ticket that is not an Implementation ticket, or a map or a Batch, from the moment work on it begins.
+A ticket scopes work that one fresh context can finish. It lives as a GitHub issue. Work too large for one context is split into several tickets. Use `rflow:resolve-ticket` to resolve any ticket that is not an Implementation ticket, and any map, from the moment work on it begins, and to resolve a Batch when its last Report closes or a flow finds it with no open Reports.
 
 # Types
 
@@ -23,7 +23,7 @@ A ticket has a spec, a map or no parent, and a Report may have a Batch instead. 
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
 | Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps it leads to, once the user agrees it |
-| Batch | Reports that one audit or retro picked under one report label in one repo | A resolution comment once its last Report closes |
+| Batch | Reports that one audit or retro picked under one report label in one repo | A resolution comment once no Report under it is open |
 
 An Implementation ticket with no parent ships as its own pull request.
 
@@ -62,4 +62,4 @@ A known finding is one that matches, by concept beyond its wording, an open issu
 
 Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates.
 
-The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. The human can instead name a Batch, and that flow offers the Batch's open Reports with no assignee so the human picks one, since an assignee is another session's claim. That flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.
+The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. The human can instead name a Batch, and that flow offers the Batch's open Reports with no assignee so the human picks one, since an assignee is another session's claim. A flow given a Batch with no open Reports resolves the Batch, which covers Reports closed by hand on GitHub. That flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.

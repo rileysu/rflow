@@ -1,6 +1,6 @@
 ---
 name: resolve-ticket
-description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket, a map or a Batch. Use when work on such an issue begins, and again when it resolves or is decided not planned.
+description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket, a map or a Batch. Use when work on such an issue begins, including picking a Report from a Batch, and again when it resolves, waits on the human or is decided not planned.
 ---
 
 # Resolve Ticket
@@ -23,6 +23,20 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
 ```
 
+## Pick from a Batch
+
+Given a Batch, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees, ask the user to pick one of those that the Reports section of `tickets.md` offers, and claim the pick as Claim describes. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when the picked Report is claimed, or the Batch is closed.
+
+## Waiting
+
+Leave a Report that waits on something only the human can provide as the Reports section of `tickets.md` describes, writing the comment that names what it waits on to a file first.
+
+```sh
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" release '<number>' '<comment file>'
+```
+
+Done when `rflow release` prints `released=<number>`.
+
 ## Resolution by type
 
 | Type | Session | How it resolves |
@@ -37,7 +51,7 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 
 ## Batch
 
-Resolve a Report with `--parent-label 'type:batch'`, so that `rflow resolve` prints the Report's Batch as `parent=` and the Batch's other open Reports as `open=`. When it prints `open=0`, resolve that Batch as the Record section describes, with `batch.md` from the templates. Done when `rflow resolve` printed no `open=0`, or the Batch it named is closed.
+Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` naming the Batch's resolution comment, written first from `batch.md` in the templates, so that `rflow resolve` closes the Batch once no Report under it is open, even when another session closed the one before. Done when `rflow resolve` succeeds with both flags.
 
 ## Docs worktree
 
@@ -48,7 +62,7 @@ A HITL session that records glossary terms or ADRs calls the Skill tool with `rf
 Write the resolution comment to a file, following the template in `${CLAUDE_SKILL_DIR}/templates/` named after the issue's type, eg `grilling.md` or `map.md`, `batch.md` for a Batch, or `not-planned.md` for an issue closed as not planned. Link every asset rather than pasting it, and an AFK session adds any new term or decision it surfaced, since only a HITL session records them in a docs worktree.
 
 ```sh
-"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] [--parent-label 'type:batch'] '<number>' '<comment file>'
+"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" resolve [--not-planned] [--parent-label 'type:batch' --parent-body-file '<Batch comment file>'] '<number>' '<comment file>'
 ```
 
 Done when the ticket is closed and its one-line answer is reported.
