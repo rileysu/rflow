@@ -83,7 +83,10 @@ const repoDocs = [
     text: JSON.parse(readFileSync(join(repoRoot, ".claude-plugin/plugin.json"), "utf8")).description,
   });
 
-const skillAndAgentIds =new Set([...skills, ...agents].map(({ id }) => id));
+/** The opening comment of a skill adapted from an upstream skill. */
+const adaptedComment = /^<!-- Adapted from [\s\S]*?-->/m;
+
+const skillAndAgentIds = new Set([...skills, ...agents].map(({ id }) => id));
 
 /** The paths `npm pack` would ship, relative to the repo root. */
 function packedPaths() {
@@ -165,6 +168,40 @@ test("each rflow command cited in prose is one rflow help lists", () => {
   }
   assert.ok(commands.has("open"), "read no commands from rflow help");
   assert.ok(citations > 0, "found no rflow commands cited");
+});
+
+/**
+ * Whether a path relative to the repo root names a file or directory, or an ADR
+ * by its number, such as docs/adr/0001.
+ * @param {string} path
+ */
+function resolves(path) {
+  if (existsSync(join(repoRoot, path))) return true;
+  const dir = join(repoRoot, dirname(path));
+  return /^\d+$/.test(basename(path)) && existsSync(dir) && readdirSync(dir).some((name) => name.startsWith(`${basename(path)}-`));
+}
+
+// A repo path starts with one of the repo's top-level directories, other than
+// .claude/, where Claude Code also makes paths in every repo such as
+// .claude/worktrees/. A path holding a placeholder such as <topic> names no file,
+// and an adapted skill's opening comment names upstream paths, which the next
+// test checks.
+test("every repo path cited in skill prose, docs, the README, the LICENSE and the plugin description resolves", () => {
+  const topDirectories = readdirSync(repoRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && ![".git", ".claude", "node_modules"].includes(entry.name))
+    .map((entry) => entry.name.replace(/\./g, "\\."));
+  const repoPath = new RegExp(`(?<![\\w./$}~-])(?:${topDirectories.join("|")})/[\\w./<>*-]*`, "g");
+  let paths = 0;
+
+  for (const { id, text } of [...skills, ...agents, ...references, ...repoDocs]) {
+    for (const [cited] of text.replace(adaptedComment, "").matchAll(repoPath)) {
+      const path = cited.replace(/[.,]+$/, "");
+      if (/[<>*]|NNNN/.test(path)) continue;
+      assert.ok(resolves(path), `${id} cites missing ${path}`);
+      paths += 1;
+    }
+  }
+  assert.ok(paths > 0, "found no repo paths cited");
 });
 
 // The checkout holds files the package leaves out, such as .claude-plugin/, so a path
