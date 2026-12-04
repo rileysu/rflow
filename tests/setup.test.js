@@ -14,10 +14,22 @@ function agentTools(name) {
   return tools;
 }
 
-/** The tools the researcher holds beyond the reviewer's tools for reading the repo. */
-function researcherOwnTools() {
-  const reviewerTools = new Set(agentTools("reviewer"));
-  return agentTools("researcher").filter((tool) => !reviewerTools.has(tool));
+/**
+ * The tools that need no allow rule in the template. This is a fact about
+ * Claude Code rather than anything a repo file states.
+ */
+const toolsNeedingNoAllowRule = new Set([
+  // Claude Code runs its read-only tools without asking for permission.
+  "Read",
+  "Grep",
+  "Glob",
+  // The template's `gh ... view|list` rules cover the commands an agent runs.
+  "Bash",
+]);
+
+/** The researcher's tools that Claude Code would ask permission for. */
+function researcherToolsNeedingAllowRule() {
+  return agentTools("researcher").filter((tool) => !toolsNeedingNoAllowRule.has(tool));
 }
 
 /** The settings `rflow:setup` merges into a repo's `.claude/settings.json`. */
@@ -25,23 +37,23 @@ const settingsTemplate = JSON.parse(readFileSync(join(repoRoot, "flows", "setup"
 
 // A researcher can run in the background, where Claude Code cannot ask for a
 // permission, so a tool it needs that the template leaves out stops it.
-test("the settings template allows each tool the researcher holds beyond the reviewer's", () => {
-  const ownTools = researcherOwnTools();
+test("the settings template allows each tool of the researcher that Claude Code would ask permission for", () => {
+  const tools = researcherToolsNeedingAllowRule();
 
-  assert.ok(ownTools.length > 0, "the researcher holds no tool beyond the reviewer's");
-  for (const tool of ownTools) {
+  assert.ok(tools.length > 0, "the researcher holds no tool that Claude Code would ask permission for");
+  for (const tool of tools) {
     assert.ok(settingsTemplate.permissions.allow.includes(tool), `the template leaves out researcher tool ${tool}`);
   }
 });
 
 // The template's allows run unasked in every session of a repo that ran setup,
 // so none of them may write to GitHub or run the script, which writes to both.
-test("the settings template allows nothing beyond the researcher's own tools and gh reads that name no script", () => {
-  const ownTools = new Set(researcherOwnTools());
+test("the settings template allows nothing beyond the researcher's tools that need an allow rule and gh reads that name no script", () => {
+  const tools = new Set(researcherToolsNeedingAllowRule());
   const ghRead = /^Bash\(gh [a-z-]+ (?:view|list)\b[^)]*\)$/;
 
   for (const rule of settingsTemplate.permissions.allow) {
-    assert.ok(ownTools.has(rule) || (ghRead.test(rule) && !rule.includes("rflow")), `the template allows ${rule}`);
+    assert.ok(tools.has(rule) || (ghRead.test(rule) && !rule.includes("rflow")), `the template allows ${rule}`);
   }
 });
 
