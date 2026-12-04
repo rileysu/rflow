@@ -16,6 +16,10 @@ _Avoid_: Primitive, helper, sub-skill
 The program that runs the flows, being Claude Code or OpenCode.
 _Avoid_: Host, runtime, client, agent
 
+**Tier**:
+The model class an rflow agent's file names, being `fast`, `standard` or `deep`, which the worked-on repo's `models.json` maps to one model per harness, so an agent runs on its tier's model.
+_Avoid_: Model size, level, grade
+
 **Audit**:
 A flow that sweeps a scope of the repo for findings through the bug, design and doc drift review questions, and logs the ones the user picks to the issue tracker in a Batch for each report label.
 _Avoid_: Sweep, survey, scan
