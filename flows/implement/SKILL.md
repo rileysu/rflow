@@ -31,6 +31,6 @@ A fix pass gives the round's blocking and fixable findings to one subagent worki
 
 4. Run the review rounds that Review rounds describes, at most two. Done when a review leaves nothing that blocks or is fixable, a fix pass commits nothing, or round 2's fix pass ends.
 
-5. Before shipping, show the user each finding the rounds fixed on one line, and each finding a fix pass dropped or skipped on one line with its reason. Then number each finding the latest review left unfixed, marking those that still block, and ask which numbers to fix. Give the picked findings one more fix pass over only the picks, followed by a review of that pass's commits, and show the lists after that review without asking. Done when nothing is left unfixed, the user picks no numbers, or you have shown the lists after the picks' review.
+5. Before shipping, show the user each finding the rounds fixed on one line, and each finding a fix pass dropped or skipped on one line with its reason. Then number each finding any review reported that no fix pass fixed, dropped or skipped, since a later review reads only the fix pass's commits and never reports a finding that pass did not take, marking those that still block, and ask which numbers to fix. Give the picked findings one more fix pass over only the picks, followed by a review of that pass's commits, and show the lists after that review without asking. Done when nothing is left unfixed, the user picks no numbers, or you have shown the lists after the picks' review.
 
 6. Call the Skill tool with `rflow:finish` to ship the branch.
