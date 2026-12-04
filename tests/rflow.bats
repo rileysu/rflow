@@ -177,7 +177,7 @@ shippable() {
 @test "bad arguments are refused with the usage of the command they name" {
   # shellcheck disable=SC2086 # word splitting of $args is the point
   for args in "open" "open feat" "open pr" "open pr 1 2" "status x" "ship --bogus" "ship --title" "ship --body-file" \
-    "close" "close a b" "merge" "merge x --bogus" "merge x --trailer" "graph" "graph 1 2" "claim" "claim 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" \
+    "close" "close a b" "merge" "merge x --bogus" "merge x --trailer" "graph" "graph 1 2" "claim" "claim 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" "resolve --parent-label type:batch 1" "resolve --bogus 1 a" \
     "ticket" "ticket --title" "ticket --bogus x" "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3"; do
     run rflow $args
     [ "$status" -eq 1 ]
@@ -204,7 +204,7 @@ shippable() {
   run rflow help
   [ "$status" -eq 0 ]
   for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
-    "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "resolve [--not-planned] <issue> <file>" \
+    "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "resolve [--not-planned] [--parent-label <label>] <issue> <file>" \
     "ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
     "hotspots [commits] [count]" "help"; do
     has "  $line  "
@@ -1370,17 +1370,6 @@ open=0" ]
   [ "$status" -eq 1 ]
   has "could not read the parent of issue #12"
   run ! grep -q '^issue' "$CALLS"
-}
-
-@test "resolve takes --parent-label only with a label, an issue and a file" {
-  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
-  for args in "--parent-label 12 $BATS_TEST_TMPDIR/note.md" "12 $BATS_TEST_TMPDIR/note.md extra" "--other 12 $BATS_TEST_TMPDIR/note.md"; do
-    # shellcheck disable=SC2086 # each case is split into its arguments on purpose
-    run rflow resolve $args
-    [ "$status" -eq 1 ]
-    has "usage"
-  done
-  [ ! -e "$CALLS" ]
 }
 
 @test "labels creates only the named labels the repo lacks" {

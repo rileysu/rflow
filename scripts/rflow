@@ -526,11 +526,12 @@ assignees() {
 # parent, and matches label names ignoring case.
 resolve_issue() {
   local reason=completed label="" issue file view number state posted parent="" err children open=0
-  while [ $# -gt 2 ]; do
+  while [ $# -gt 0 ]; do
     case $1 in
       --not-planned) reason="not planned"; shift ;;
-      --parent-label) [ $# -ge 4 ] || usage resolve; label=$2; shift 2 ;;
-      *) usage resolve ;;
+      --parent-label) [ $# -ge 2 ] || usage resolve; label=$2; shift 2 ;;
+      -*) usage resolve ;;
+      *) break ;;
     esac
   done
   [ $# -eq 2 ] || usage resolve
