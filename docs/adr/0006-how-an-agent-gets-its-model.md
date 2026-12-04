@@ -12,5 +12,6 @@ Orchestrators that read each agent's tier and the `models.json` model themselves
 
 ## Consequences
 
+- The one call to `rflow model` lives in `references/models.md`, which locates the script under the plugin root that holds its `references/` folder, so the practices that start agents keep pointing there. This is the one script call a reference holds, since `${CLAUDE_PLUGIN_ROOT}` is not substituted there.
 - The orchestrator still copies the printed value into the Agent call, so a run that starts an agent on a model other than the one `rflow model` printed is the signal to revisit the deny hook.
 - In OpenCode, a `model` on the `subagent` call overrides one set at registration, so registration alone would not have fixed the bug there.
