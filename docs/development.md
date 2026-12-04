@@ -36,11 +36,12 @@
 | shellcheck | Directives in `tests/rflow.bats` | CI |
 | bats | `tests/rflow.bats` | CI |
 | `claude plugin validate --strict` | `.claude-plugin/plugin.json` | CI |
-| `node --test` | `tests/opencode.test.js`, `tests/evals.test.js` | CI |
+| `node --test` | `tests/prose.test.js`, `tests/opencode.test.js`, `tests/evals.test.js` | CI |
 
 ## Verifying a change
 
 - Script tests live in `tests/rflow.bats`, where `setup` builds a repo with a bare remote and a fake `gh`. Copy an existing `@test` that calls the same command.
+- Prose tests live in `tests/prose.test.js` and check an invariant every skill, agent, reference or doc holds in either harness, reading each file from disk.
 - OpenCode plugin tests live in `tests/opencode.test.js` and call the plugin's `setup` with a fake `ctx`.
 - The review eval suite tests flow prose by running it (ADR 0001). Its fixture in `evals/fixture/` is a seeded branch with one defect per review question and 3 decoys, which `tests/evals.test.js` checks, and each case's graders name the defects and decoys.
 - A change to `practices/review-code`, `agents/reviewer.md` or the review loop of `flows/implement` runs the suite once before its pull request opens and compares its summary with `evals/baseline.md`, and a change that touches no prose a case covers skips it. The suite runs only locally, for the reason ADR 0001 gives, and the Cost column that `node evals/summarize.js` prints holds the cost of each case run. A failed case is read from its trace and rerun at most twice to tell a flake from a regression. `--keep-temp` keeps each run's trace, which the summary needs for tokens and review rounds. The `implement-review-loop` case needs a git that the eval sandbox can run, so on macOS, where `/usr/bin/git` hands off to the Command Line Tools that the sandbox refuses to read, it stops before its review.

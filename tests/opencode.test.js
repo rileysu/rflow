@@ -3,7 +3,7 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,42 +144,6 @@ test("user-invoked rflow skills carry autoinvoke false and rflow:finish does not
   assert.notEqual(skills.get("rflow:finish").autoinvoke, false);
 });
 
-test("every skill named in a Skill tool call is a registered id", async () => {
-  const skills = await registeredSkills();
-  const skillToolCall = /Skill tool (?:with|twice, for|three times, for) ((?:["`][^"`]+["`](?:, | and )?)+)/g;
-  let calls = 0;
-
-  for (const skill of skills.values()) {
-    for (const call of skill.content.matchAll(skillToolCall)) {
-      for (const [, id] of call[1].matchAll(/["`]([^"`]+)["`]/g)) {
-        assert.ok(skills.has(id), `${skill.id} calls the Skill tool with unregistered ${id}`);
-        calls += 1;
-      }
-    }
-  }
-  assert.ok(calls > 0, "found no Skill tool calls");
-});
-
-// A skill names another as `rflow:<name>` or as its bare name in backticks, and a
-// name that matches no skill or agent points the reader at nothing.
-test("every skill or agent that a skill, agent or reference names is registered", async () => {
-  const skills = await registeredSkills();
-  const agents = await registeredAgents();
-  const texts = [
-    ...[...skills.values()].map((skill) => [skill.id, skill.content]),
-    ...[...agents.values()].map((agent) => [agent.id, agent.system]),
-    ...readdirSync(join(repoRoot, "references")).map((name) => [name, readFileSync(join(repoRoot, "references", name), "utf8")]),
-  ];
-  const named = /rflow:([a-z]+(?:-[a-z]+)*)|`([a-z]+(?:-[a-z]+)+)`/g;
-
-  for (const [source, text] of texts) {
-    for (const [, prefixed, bare] of text.matchAll(named)) {
-      const id = `rflow:${prefixed ?? bare}`;
-      assert.ok(skills.has(id) || agents.has(id), `${source} names unregistered ${prefixed ?? bare}`);
-    }
-  }
-});
-
 // The review-code practice owns every review question, so a question defined
 // elsewhere can drift from it.
 test("review-code defines each review question once and no other skill defines one", async () => {
@@ -191,19 +155,6 @@ test("review-code defines each review question once and no other skill defines o
   for (const skill of skills.values()) {
     if (skill.id === "rflow:review-code") continue;
     assert.deepEqual([...skill.content.matchAll(questionHeading)].map(([heading]) => heading), [], skill.id);
-  }
-});
-
-// A skill's other files are private to it and can be renamed without notice, so
-// another skill reaches it only through its SKILL.md.
-test("no skill names a file inside another skill's directory other than its SKILL.md", async () => {
-  const skills = await registeredSkills();
-  const skillPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:flows|practices)/([a-z-]+)/([\\w./-]*\\w)`, "g");
-
-  for (const skill of skills.values()) {
-    for (const [path, owner, file] of skill.content.matchAll(skillPath)) {
-      assert.ok(`rflow:${owner}` === skill.id || file === "SKILL.md", `${skill.id} names ${path}`);
-    }
   }
 });
 
@@ -235,24 +186,6 @@ test("a ctx without skill.transform makes setup log one line and return", async 
     assert.equal(call.arguments.length, 1);
     assert.doesNotMatch(String(call.arguments[0]), /\n/);
   }
-});
-
-test("no registered content contains ${CLAUDE_, and every substituted path exists", async () => {
-  const skills = await registeredSkills();
-  const pluginPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[\\w./-]+`, "g");
-  let scriptCalls = 0;
-
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.content, /\$\{CLAUDE_/, skill.id);
-    for (const [path] of skill.content.matchAll(pluginPath)) {
-      assert.ok(existsSync(path), `${skill.id} names missing ${path}`);
-      if (path.endsWith("/scripts/rflow")) {
-        accessSync(path, constants.X_OK);
-        scriptCalls += 1;
-      }
-    }
-  }
-  assert.ok(scriptCalls > 0, "found no script calls");
 });
 
 test("the integrator removes each developer's worktree with rflow close", async () => {
@@ -435,22 +368,6 @@ test("the packed plugin holds flows/, practices/, references/ and an executable 
   for (const name of readdirSync(join(repoRoot, "references"))) assert.ok(modes.has(`references/${name}`), name);
   assert.ok(modes.has("opencode/plugin.js"));
   assert.equal(modes.get("scripts/rflow") & 0o111, 0o111, "scripts/rflow is executable");
-});
-
-// The checkout holds files the package leaves out, such as .claude-plugin/, so a path
-// that exists here can still be missing from an OpenCode install.
-test("every path a registered skill or agent names under the plugin root is in the packed plugin", async () => {
-  const packed = packedFiles().map((file) => `${repoRoot}/${file.path}`);
-  const pluginPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[\\w./-]*\\w`, "g");
-  const contents = [...(await registeredSkills()).values(), ...(await registeredAgents()).values()].map(
-    (entry) => [entry.id, entry.content ?? entry.system],
-  );
-
-  for (const [id, content] of contents) {
-    for (const [path] of content.matchAll(pluginPath)) {
-      assert.ok(packed.some((file) => file === path || file.startsWith(`${path}/`)), `${id} names unpacked ${path}`);
-    }
-  }
 });
 
 test("the packed plugin holds no agents/openai.yaml", () => {
