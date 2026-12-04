@@ -33,7 +33,7 @@ The audit files no finding the tracker already holds, being one that matches, by
 
 The audit publishes the picks in the current repo by the rule in the Reports section of `tickets.md`. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
 
-Each finding carries the finding as the reviewer wrote it, so that the session that takes it up only has to re-read the cited files. Its line gives its severity, its file and line at the ref Scope names, and its sources.
+Each finding carries the finding as the reviewer wrote it, so that the session that takes it up only has to re-read the cited files.
 
 ## Process
 

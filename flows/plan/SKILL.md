@@ -17,7 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch and a finding number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another. When the topic is a Batch with no finding number, ask the user for one.
+A Batch and a finding number plan that one finding and nothing else, so that no finding's context reaches another.
 
 ## Reports
 
@@ -25,7 +25,7 @@ Anything worth keeping that falls outside the topic can become a Report. Offer o
 
 ## Resolving
 
-Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. The topic's Batch line is resolved through `rflow:resolve-ticket` once its work is published, or once the grill shows it needs no work.
+Resolve every ticket this flow works on through the Skill tool with `rflow:resolve-ticket`, including the topic when it is a Report, from the moment work on it begins. The topic's Batch line is resolved through `rflow:resolve-ticket` in the last step of Process.
 
 ## Process
 
@@ -33,10 +33,10 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Plan builds toward an outcome the user has already settled, so when the grill shows the outcome itself is still undecided, tell the user the topic has no settled outcome for plan to build toward, call the Skill tool with `rflow:finish` and stop. Done when the user confirms a shared understanding.
 
-3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Manual work that only the user can do, before the code or after the merge, becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes, since a spec holds no human work. Done when the user approves the shape, tickets, Tasks and seams.
+3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Manual work that only the user can do, before the code or after the merge, becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes, since a spec holds no human work. Done when the user approves the shape, tickets, Tasks and seams, or agrees that the finding needs no work.
 
 4. Call the Skill tool with `rflow:finish` to ship the docs. This comes before publishing so that each issue can name the docs pull request.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title.
+5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue, then list each one's number and title. Skip this step when the user agreed that the finding needs no work.
 
-6. Resolve the topic when it is a Batch line, as Resolving describes, with a link to the spec or ticket that resolves it or the reason it needs no work. Done when `rflow:resolve-ticket` reports the line resolved.
+6. Resolve the topic when it is a Batch line, as Resolving describes. Done when `rflow:resolve-ticket` reports the line resolved.

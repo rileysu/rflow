@@ -15,13 +15,13 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Finding
 
-Investigate works exactly one finding in this session, so that no finding's context reaches another. Read the issue with `gh issue view '<number>' --json title,body,labels`, and when it is a Batch with no finding number, ask the user for one.
+Investigate works exactly one finding in this session, so that no finding's context reaches another. Read the issue with `gh issue view '<number>' --json title,body,labels`.
 
 The finding is the bug Report itself, or the Batch line its finding number names. Investigate's diagnosis of that finding is complete when it reaches the fix, or when it shows no broken behaviour and the finding resolves with the reason.
 
 ## Resolving
 
-Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins. Resolve a Batch's finding line through `rflow:resolve-ticket` once its work is published, or once the diagnosis shows it needs no work.
+Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the moment work on it begins. Resolve a Batch's finding line through `rflow:resolve-ticket` in the last step of Process.
 
 ## Process
 
@@ -41,4 +41,4 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title.
 
-7. Resolve the finding as Resolving describes, with a link to each published issue or the reason it needs no work. Done when `rflow:resolve-ticket` reports the finding resolved.
+7. Resolve the finding as Resolving describes. Done when `rflow:resolve-ticket` reports the finding resolved.

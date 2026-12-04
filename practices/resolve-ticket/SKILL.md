@@ -1,6 +1,6 @@
 ---
 name: resolve-ticket
-description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket or a map, or one line of a Batch, which is never claimed. Use when work on such an issue begins, so that it is claimed, and again when it resolves or is decided not planned.
+description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket or a map, or one line of a Batch. Use when work on such an issue begins, and again when it or a Batch line resolves or is decided not planned.
 ---
 
 # Resolve Ticket
@@ -37,7 +37,7 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 
 ## Batch lines
 
-Tick the finding's line as `tickets.md` describes. Edit the Batch body through `gh` as `references/commands.md` describes for free text, editing that line, then sending the file back.
+A Batch line is never claimed, so skip Claim. Tick the finding's line as `tickets.md` describes. Edit the Batch body through `gh` as `references/commands.md` describes for free text, editing that line, then sending the file back.
 
 ```sh
 gh issue view '<batch number>' --json body --jq .body > '<body file>'

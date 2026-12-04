@@ -633,6 +633,9 @@ test("the tickets reference states what a finding number means, the tick format 
   assert.match(reports, /`- \[ \]` with `- \[x\]`/);
   assert.match(reports, /works only an unticked line/);
   assert.match(reports, /offers only its unticked lines/);
+  assert.match(reports, /no finding number/);
+  assert.match(reports, /a link to the ticket or spec it became, or the reason it needs no work/);
+  assert.match(reports, /its severity, its file and line at the ref it was read at, and its sources/);
 });
 
 test("investigate, plan and resolve-ticket leave the Batch rules to the tickets reference", () => {
@@ -641,7 +644,16 @@ test("investigate, plan and resolve-ticket leave the Batch rules to the tickets 
     assert.doesNotMatch(text, /counting ticked/, path);
     assert.doesNotMatch(text, /`- \[x\]`/, path);
     assert.doesNotMatch(text, /lists its unticked lines/, path);
+    assert.doesNotMatch(text, /no finding number/, path);
+    assert.doesNotMatch(text, /with a link to/, path);
   }
+  assert.doesNotMatch(repoText("flows/audit/SKILL.md"), /file and line at the ref/);
+});
+
+test("resolve-ticket skips Claim for a Batch line in its body", () => {
+  const body = repoText("practices/resolve-ticket/SKILL.md").split("\n## Batch lines\n")[1];
+
+  assert.match(body, /A Batch line is never claimed, so skip Claim/);
 });
 
 test("investigate and plan each take a Batch and a finding number and name the finding they work", async () => {
