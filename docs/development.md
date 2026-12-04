@@ -13,7 +13,7 @@
 | Run one script test | `bats tests/rflow.bats --filter '<test name>'` |
 | Lint the script and its tests | `shellcheck -x scripts/rflow tests/rflow.bats` |
 | Validate the Claude Code plugin | `claude plugin validate . --strict` |
-| Run the OpenCode plugin tests | `node --test` |
+| Run the prose, OpenCode plugin and eval tests | `node --test` |
 | Try the flows from this checkout | `claude --plugin-dir .` |
 | Run the review eval suite in `evals/`, from a terminal since the first run asks to trust the plugin | `claude plugin eval . --scaffold --allow-tools Bash Edit Write --ablation none --judge-model sonnet --no-publish --keep-temp --max-cost-usd 3` |
 | Run one case, after a failure or to compare one change | Add `--case <case name>`, eg `--case review-code-seeded-branch`, to the suite command, or `--case '<skill>*'` for every case of one skill |
