@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -202,6 +202,32 @@ test("every repo path cited in skill prose, docs, the README, the LICENSE and th
     }
   }
   assert.ok(paths > 0, "found no repo paths cited");
+});
+
+// An adapted skill's opening comment names the upstream files it came from
+// before its licence, then says what rflow changed. A file that change names is
+// one rflow ships, resolved from the skill's directory or the plugin root, unless
+// rflow leaves out, drops, replaces or moves it, or it sits under upstream's skills/.
+test("each adapted upstream skill ships every file its opening comment names", () => {
+  const changes = /Copyright[^.]*\.\s+([\s\S]*?)\s*-->/;
+  const disowned = /\b(?:leaves out|drops|replaces|moves)\b.*?(?= to | into | with |, |$)/g;
+  const fileName = /[\w.-]*\w\/[\w./-]*\w|[\w-]+\.(?:md|sh|js|json|ya?ml)\b/g;
+  let adapted = 0;
+
+  for (const dir of ["flows", "practices"].flatMap((section) => childDirectories(join(repoRoot, section)))) {
+    const comment = adaptedComment.exec(readFileSync(join(dir, "SKILL.md"), "utf8"))?.[0];
+    if (!comment) continue;
+    adapted += 1;
+    const shipped = changes.exec(comment)[1].replace(disowned, "");
+    for (const [name] of shipped.matchAll(fileName)) {
+      if (name.startsWith("skills/")) continue;
+      assert.ok(
+        existsSync(join(dir, name)) || existsSync(join(repoRoot, name)),
+        `${relative(repoRoot, dir)} names ${name} in its opening comment but does not ship it`,
+      );
+    }
+  }
+  assert.ok(adapted > 0, "found no adapted skills");
 });
 
 // The checkout holds files the package leaves out, such as .claude-plugin/, so a path
