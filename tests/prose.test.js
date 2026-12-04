@@ -6,12 +6,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+import { childDirectories, escapeRegExp, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
 
 /** A pattern matching the repo root's absolute path, as a substituted path starts. */
-const escapedRoot = repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapedRoot = escapeRegExp(repoRoot);
 
 /**
  * One skill, agent or reference as a reader sees it.
@@ -20,24 +19,24 @@ const escapedRoot = repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * @property {string} text the body, with `${CLAUDE_PLUGIN_ROOT}` and, in a skill, `${CLAUDE_SKILL_DIR}` substituted
  */
 
-/** The text after a file's frontmatter, which is all a harness substitutes in. */
-const body = (text) => text.replace(/^---\n[\s\S]*?\n---\n?/, "");
+/**
+ * One skill as a reader sees it, with the directory its other files sit in.
+ * @typedef {ProseFile & { dir: string }} SkillFile
+ */
 
-/** The directories in a directory, leaving out files such as a Finder .DS_Store. */
-const childDirectories = (dir) =>
-  readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(dir, entry.name));
+/** The text after a file's frontmatter, which is all a harness substitutes in. */
+const body = (text) => splitFrontmatter(text).body;
 
 /**
  * Every skill in `flows/` and `practices/`. Claude Code and the OpenCode plugin
  * substitute both variables in a SKILL.md body.
- * @type {readonly ProseFile[]}
+ * @type {readonly SkillFile[]}
  */
 const skills = ["flows", "practices"]
   .flatMap((section) => childDirectories(join(repoRoot, section)))
   .map((dir) => ({
     id: `rflow:${basename(dir)}`,
+    dir,
     text: body(readFileSync(join(dir, "SKILL.md"), "utf8"))
       .replaceAll("${CLAUDE_PLUGIN_ROOT}", repoRoot)
       .replaceAll("${CLAUDE_SKILL_DIR}", dir),
@@ -88,12 +87,6 @@ const adaptedComment = /^<!-- Adapted from [\s\S]*?-->/m;
 
 const skillAndAgentIds = new Set([...skills, ...agents].map(({ id }) => id));
 
-/** The paths `npm pack` would ship, relative to the repo root. */
-function packedPaths() {
-  const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: repoRoot, encoding: "utf8" }));
-  return pack.files.map((file) => file.path);
-}
-
 test("every skill named in a Skill tool call exists", () => {
   const skillToolCall = /Skill tool (?:with|twice, for|three times, for) ((?:["`][^"`]+["`](?:, | and )?)+)/g;
   const skillIds = new Set(skills.map(({ id }) => id));
@@ -128,7 +121,7 @@ test("review-code defines each review question once and no other skill defines o
   const reviewCode = skills.find(({ id }) => id === "rflow:review-code").text;
   const questions = [...(/^## Questions\n([\s\S]*?)(?=^## )/m.exec(reviewCode)?.[1] ?? "").matchAll(/^### (.+)$/gm)]
     .map(([, name]) => name);
-  const questionHeading = new RegExp(`^#+ (?:${questions.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`, "gm");
+  const questionHeading = new RegExp(`^#+ (?:${questions.map(escapeRegExp).join("|")})$`, "gm");
 
   assert.ok(questions.length > 0, "found no review questions");
   assert.deepEqual(reviewCode.match(questionHeading).map((heading) => heading.replace(/^#+ /, "")), questions);
@@ -230,8 +223,8 @@ test("each adapted upstream skill ships every file its opening comment names", (
   const fileName = /[\w.-]*\w\/[\w./-]*\w|[\w-]+\.(?:md|sh|js|json|ya?ml)\b/g;
   let adapted = 0;
 
-  for (const dir of ["flows", "practices"].flatMap((section) => childDirectories(join(repoRoot, section)))) {
-    const comment = adaptedComment.exec(readFileSync(join(dir, "SKILL.md"), "utf8"))?.[0];
+  for (const { dir, text } of skills) {
+    const comment = adaptedComment.exec(text)?.[0];
     if (!comment) continue;
     adapted += 1;
     const shipped = changes.exec(comment)[1].replace(disowned, "");
@@ -249,7 +242,7 @@ test("each adapted upstream skill ships every file its opening comment names", (
 // The checkout holds files the package leaves out, such as .claude-plugin/, so a path
 // that exists here can still be missing from an OpenCode install.
 test("every path a skill or agent names under the plugin root is in the packed plugin", () => {
-  const packed = packedPaths().map((path) => `${repoRoot}/${path}`);
+  const packed = packedFiles().map(({ path }) => `${repoRoot}/${path}`);
   const pluginPath = new RegExp(`${escapedRoot}/[\\w./-]*\\w`, "g");
 
   for (const { id, text } of [...skills, ...agents]) {

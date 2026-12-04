@@ -2,24 +2,15 @@
 // with a fake `ctx` that records what each domain's `transform` receives.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import plugin from "../opencode/plugin.js";
-
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+import { childDirectories, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
 
 /** Parses a JSON file named relative to the repo root. */
 const readJson = (path) => JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
-
-/** The files `npm pack` would ship, each with its path and mode. */
-function packedFiles() {
-  const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: repoRoot, encoding: "utf8" }));
-  return pack.files;
-}
 
 /**
  * A fake V2 `ctx` whose `skill.transform`, `agent.transform` and
@@ -88,16 +79,13 @@ async function registeredCommands() {
   return { commands: new Map(commands.map((command) => [command.name, command])), prompts };
 }
 
-/** The skill directories in one section of the tree, leaving out files such as a Finder .DS_Store. */
-const skillNames = (section) =>
-  readdirSync(join(repoRoot, section), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+/** The skill names in one section of the tree. */
+const skillNames = (section) => childDirectories(join(repoRoot, section)).map((dir) => basename(dir));
 
 /** Each rflow skill's name mapped to its SKILL.md path, from both sections of the tree. */
 const rflowSkillFiles = new Map(
   ["flows", "practices"].flatMap((section) =>
-    skillNames(section).map((name) => [name, join(repoRoot, section, name, "SKILL.md")]),
+    childDirectories(join(repoRoot, section)).map((dir) => [basename(dir), join(dir, "SKILL.md")]),
   ),
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
@@ -116,7 +104,7 @@ const rflowSkillNames = [...rflowSkillFiles.keys()];
 const agentFiles = readdirSync(join(repoRoot, "agents"))
   .filter((name) => name.endsWith(".md"))
   .map((name) => {
-    const [, frontmatter, body] = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readFileSync(join(repoRoot, "agents", name), "utf8"));
+    const { frontmatter, body } = splitFrontmatter(readFileSync(join(repoRoot, "agents", name), "utf8"));
     const field = (key) => new RegExp(`^${key}: (.*)$`, "m").exec(frontmatter)?.[1];
     return {
       id: `rflow:${basename(name, ".md")}`,
