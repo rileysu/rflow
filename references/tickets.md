@@ -22,7 +22,7 @@ A ticket has a spec, a map or no parent. A parent is an issue that holds its tic
 | Parent | Holds | Resolved by |
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
-| Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps it leads to, once the user agrees it |
+| Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps that follow from it, once the user agrees it |
 
 An Implementation ticket with no parent ships as its own pull request.
 
@@ -41,23 +41,26 @@ Labels carry the type, session, kind and report route on GitHub. Flows apply the
 | Label | Carried by |
 | --- | --- |
 | `type:<type>`, one per row of the Types and Parents tables in lower case, eg `type:implementation` or `type:map` | Every ticket and parent |
+| `type:batch` | Every Batch |
 | `session:afk`, `session:hitl` | Every ticket |
-| `report:bug`, `report:request` | Every Report |
+| `report:bug`, `report:request` | Every Report and Batch |
 | `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
 
 A flow treats an issue as a map only when it carries `type:map`, since specs published before the parent labels carry no `type:spec`.
 
 # Reports
 
-A Report ticket is an unsubstantiated lead. It says what someone saw or wants, in the reporter's own words, with whatever evidence is already at hand, and nobody has yet confirmed its cause or decided what would resolve it. Any session, person, audit or retro files one for anything outside the work at hand, with no parent. Its `report:bug` label marks a claim of broken behaviour and its `report:request` label marks anything else, recording what the reporter claims rather than a verdict.
+A Report is an unsubstantiated finding. It says what someone saw or wants, in the reporter's own words, with whatever evidence is already at hand, and nobody has yet confirmed its cause or decided what would resolve it. A Report holds one finding, sized so that one fresh context can investigate or plan it. Any session, person, audit or retro files one for anything outside the work at hand, with no parent. Its `report:bug` label marks a claim of broken behaviour and its `report:request` label marks anything else, recording what the reporter claims rather than a verdict.
 
 A report goes to the repo that owns the fix, so one about rflow's own flows, practices or script goes to the repo that the `repository` field of `package.json` names, at the plugin root that holds this `references/` folder.
 
-A report can hold several leads that the reporter wants decided together, numbered in its body, and every lead in it carries the same report label.
+A Batch is an issue labelled `type:batch` and with the report label of the findings it holds. It lists the findings that one audit or retro picked under that label in one repo, so it is not a parent: it holds no sub-issues and carries no session label. Each finding is one checklist line, carrying the finding as the reviewer wrote it, with its severity, its file and line at the ref it was read at, and its sources. Two findings share a line only when their evidence names one cause.
 
-A flow that publishes several picks as Reports splits them by the rule for that flow below. In every Report that holds several picks, each pick is a numbered lead in pick list order, with its evidence under the same number.
+An audit or retro files its picks in one repo as Batches, one per report label. A run that picks only one finding under a label files that finding as a Report instead.
 
-- The audit files every pick that claims broken behaviour in one `report:bug` Report and every other pick in one `report:request` Report, since the flow each label routes to takes all the leads of a Report in one session, so an audit costs at most two sessions.
-- The retro files each pick that claims broken behaviour as its own `report:bug` Report, keeping the rule that held before `investigate` took several leads in one session, since only the audit moved to one bug Report. It files the other picks as one `report:request` Report per owning repo, since `plan` shapes a report with several leads into one spec.
+- The audit files each pick that claims broken behaviour in one `report:bug` Batch and each other pick in one `report:request` Batch, both in the current repo.
+- The retro files its picks as one `report:bug` Batch and one `report:request` Batch per owning repo, so a pick whose fix lands in another repo goes to a Batch in that repo.
 
-The human turns a report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. That flow substantiates the report, then either closes it with a comment linking the tickets or spec that resolve it, or closes it as not planned. A report holding several leads closes with its comment once any lead becomes work, naming each lead split off as its own Report and each lead left out and why.
+A flow resolves a Batch line by ticking it, `- [x]`, with a link to the ticket or spec it became, or with the reason it needs no work. A Batch closes with a resolution comment once its last line is ticked.
+
+The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`, and does the same for a Batch line by naming its Batch and line number. That flow substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned.

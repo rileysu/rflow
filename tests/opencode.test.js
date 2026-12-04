@@ -551,3 +551,51 @@ test("the packed plugin holds every agent file", () => {
 
   for (const name of readdirSync(join(repoRoot, "agents"))) assert.ok(packed.has(`agents/${name}`), name);
 });
+
+// A Batch lists the findings one audit or retro picked under one report label,
+// and a Report holds one finding, so the tickets reference, the templates and the
+// flows that publish findings must agree and must not call a finding a lead.
+const repoText = (path) => readFileSync(join(repoRoot, path), "utf8");
+const referenceSection = (heading) => {
+  const text = repoText("references/tickets.md");
+  const start = text.indexOf(`# ${heading}\n`);
+  const end = text.indexOf("\n# ", start + 1);
+  return text.slice(start, end === -1 ? undefined : end);
+};
+
+test("the Labels section of the tickets reference names type:batch, so setup creates it", () => {
+  assert.match(referenceSection("Labels"), /`type:batch`/);
+});
+
+test("the Batch template holds checklist lines and the Report template holds one finding with no numbering", () => {
+  assert.match(repoText("practices/write-tickets/templates/batch.md"), /^- \[ \] /m);
+  assert.doesNotMatch(repoText("practices/write-tickets/templates/report.md"), /^\d+\. /m);
+});
+
+test("no file the Batch change touches calls a finding a lead", () => {
+  for (const path of [
+    "references/tickets.md",
+    "practices/write-tickets/templates/batch.md",
+    "practices/write-tickets/templates/report.md",
+    "flows/audit/SKILL.md",
+    "flows/retro/SKILL.md",
+  ]) {
+    assert.doesNotMatch(repoText(path), /\bleads?\b/i, path);
+  }
+});
+
+test("the audit's last step names the investigate and plan commands for a Batch line and for a Report", async () => {
+  const audit = (await registeredSkills()).get("rflow:audit").content;
+
+  assert.match(audit, /`\/rflow:investigate <batch> <n>`/);
+  assert.match(audit, /`\/rflow:plan <batch> <n>`/);
+  assert.match(audit, /`\/rflow:investigate <report>`/);
+});
+
+test("the audit and the retro match known findings against unticked lines of open Batches", async () => {
+  const skills = await registeredSkills();
+
+  for (const id of ["rflow:audit", "rflow:retro"]) {
+    assert.match(skills.get(id).content, /unticked lines? of an? open Batch/, id);
+  }
+});
