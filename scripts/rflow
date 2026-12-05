@@ -531,6 +531,17 @@ comment_state() {
     die "could not read issue $2; check that it exists and gh auth status, then run rflow $1 again"
 }
 
+# <view> <file> <reason>: given the line comment_state printed for an issue, posts the file as a
+# comment on the open issue, unless it is already the last comment, then closes it with the reason.
+# A closed issue is left as it is.
+close_once() {
+  local number state posted
+  read -r number state posted <<<"$1"
+  [ "$state" = OPEN ] || return 0
+  [ "$posted" = true ] || gh issue comment "$number" --body-file "$2" >&2
+  gh issue close "$number" --reason "$3" >&2
+}
+
 # <issue> <file>: posts the file as a comment on the open issue, unless it is already the last
 # comment, then removes the gh user from its assignees, so the issue waits open and unclaimed for a
 # later run. GitHub ignores the removal of a login it does not assign, so a run again reaches the
@@ -556,16 +567,47 @@ open_children() {
   grep -vxF "$2" <<<"$children" | grep -c . || true
 }
 
+# <label> <issue>: prints the number of the issue's parent when the parent carries the label, which
+# GitHub matches ignoring case, and nothing when it lacks the label or the issue has no parent, which
+# GitHub answers with HTTP 404.
+labelled_parent() {
+  local err parent
+  err=$(mktemp)
+  if ! parent=$(L=$1 gh api "repos/{owner}/{repo}/issues/$2/parent" \
+    --jq 'select(any(.labels[]; (.name | ascii_downcase) == (env.L | ascii_downcase))) | .number' 2>"$err"); then
+    parent=
+    grep -q 'HTTP 404' "$err" || {
+      rm -f "$err"
+      die "could not read the parent of issue #$2; check gh auth status, then run rflow resolve again"
+    }
+  fi
+  rm -f "$err"
+  [ -z "$parent" ] || echo "$parent"
+}
+
+# <parent> <issue> <file>: once no sub-issue of the parent other than the issue is open, posts the
+# file as a comment on the parent, unless it is already the last comment, and closes it. Reading the
+# sub-issues after the issue's close means that of two sessions closing the last two at once, the
+# later sees none open. A parent already closed counts as closed. Prints parent=<number> and
+# parent_closed=<yes|no>.
+close_parent() {
+  local open view closed=no
+  open=$(open_children "$1" "$2")
+  if [ "$open" -eq 0 ]; then
+    view=$(comment_state resolve "$1" "$3")
+    close_once "$view" "$3" completed
+    closed=yes
+  fi
+  printf 'parent=%s\nparent_closed=%s\n' "$1" "$closed"
+}
+
 # [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>: an already
 # closed issue is refused without --parent-label, and with it skips its own comment and close and
 # runs only the parent check, so a run again after any failure, or on an issue closed by hand,
 # reaches the same end state. Every read before the first write, the parent and its sub-issues
-# included, finishes first, so a failed read changes nothing. The sub-issues are read again after
-# the close, so of two sessions closing the last two at once, the later sees none open. A parent
-# already closed counts as closed, and its comment, like the issue's, is not posted twice. GitHub
-# answers HTTP 404 for an issue with no parent, and matches label names ignoring case.
+# included, finishes first, so a failed read changes nothing.
 resolve_issue() {
-  local reason=completed label="" parent_body="" issue file view number state posted parent="" err open closed=no
+  local reason=completed label="" parent_body="" issue file view number state parent=""
   while [ $# -gt 0 ]; do
     case $1 in
       --not-planned) reason="not planned"; shift ;;
@@ -582,42 +624,17 @@ resolve_issue() {
   [ -z "$parent_body" ] || [ -s "$parent_body" ] || die "$parent_body is missing or empty, so there is no comment to post on the parent"
 
   view=$(comment_state resolve "$issue" "$file")
-  read -r number state posted <<<"$view"
+  read -r number state _ <<<"$view"
   [ "$state" = OPEN ] || [ -n "$label" ] || die "issue #$number is already closed"
-
   if [ -n "$label" ]; then
-    err=$(mktemp)
-    if ! parent=$(L=$label gh api "repos/{owner}/{repo}/issues/$number/parent" \
-      --jq 'select(any(.labels[]; (.name | ascii_downcase) == (env.L | ascii_downcase))) | .number' 2>"$err"); then
-      parent=
-      grep -q 'HTTP 404' "$err" || {
-        rm -f "$err"
-        die "could not read the parent of issue #$number; check gh auth status, then run rflow resolve again"
-      }
-    fi
-    rm -f "$err"
+    parent=$(labelled_parent "$label" "$number")
+    [ -z "$parent" ] || open_children "$parent" "$number" >/dev/null
   fi
-  [ -z "$parent" ] || open_children "$parent" "$number" >/dev/null
 
-  if [ "$state" = OPEN ]; then
-    [ "$posted" = true ] || gh issue comment "$number" --body-file "$file" >&2
-    gh issue close "$number" --reason "$reason" >&2
-  fi
+  close_once "$view" "$file" "$reason"
   [ -n "$parent" ] || return 0
-
-  open=$(open_children "$parent" "$number")
-  if [ "$open" -eq 0 ]; then
-    view=$(comment_state resolve "$parent" "$parent_body")
-    read -r number state posted <<<"$view"
-    if [ "$state" = OPEN ]; then
-      [ "$posted" = true ] || gh issue comment "$parent" --body-file "$parent_body" >&2
-      gh issue close "$parent" --reason completed >&2
-    fi
-    closed=yes
-  fi
-  printf 'parent=%s\nparent_closed=%s\n' "$parent" "$closed"
+  close_parent "$parent" "$number" "$parent_body"
 }
-
 
 # <command> <value>: fails unless the value is an issue number, digits only, naming the command.
 issue_number() {
