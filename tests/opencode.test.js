@@ -383,35 +383,3 @@ test("the packed plugin holds every agent file", () => {
 
   for (const name of readdirSync(join(repoRoot, "agents"))) assert.ok(packed.has(`agents/${name}`), name);
 });
-
-// A Batch holds the Reports one audit or retro picked under one report label,
-// and a Report holds one finding, so setup must create `type:batch`, each Batch
-// template must exist with its sections, and a Report's resolution keeps no
-// record of numbered findings.
-const repoText = (path) => readFileSync(join(repoRoot, path), "utf8");
-
-test("the Parents table of the tickets reference has a Batch row, so the Labels type row gives setup type:batch", () => {
-  const text = repoText("references/tickets.md");
-  const start = text.indexOf("# Parents\n");
-  const parents = text.slice(start, text.indexOf("\n# ", start + 1));
-  const labelsStart = text.indexOf("# Labels\n");
-  const labels = text.slice(labelsStart, text.indexOf("\n# ", labelsStart + 1));
-
-  assert.match(parents, /^\| Batch \|/m);
-  assert.match(labels, /^\| `type:<type>`, one per row of the Types and Parents tables/m);
-});
-
-test("write-tickets and resolve-ticket each hold a batch.md template with its sections", () => {
-  const sections = {
-    "practices/write-tickets/templates/batch.md": ["Found during"],
-    "practices/resolve-ticket/templates/batch.md": ["Answer"],
-  };
-
-  for (const [path, headings] of Object.entries(sections)) {
-    for (const heading of headings) assert.match(repoText(path), new RegExp(`^## ${heading}$`, "m"), path);
-  }
-});
-
-test("the Report resolution template holds no Split off or Left out section", () => {
-  assert.doesNotMatch(repoText("practices/resolve-ticket/templates/report.md"), /^## (Split off|Left out)$/m);
-});

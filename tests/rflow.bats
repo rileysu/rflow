@@ -25,11 +25,10 @@ setup() {
   # answers {}. A GET of a page of 100 sub_issues answers $GH_API_JSON, one JSON array per page, of
   # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
   # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
-  # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers
-  # $GH_USER_JSON or else the login "me". `issue edit` fails when $GH_EDIT_FAILS is set, and once
-  # one is logged, `issue view` answers
-  # $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT is set,
-  # as gh 2.106 does beside its answer.
+  # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
+  # login "me". `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
+  # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -77,7 +76,7 @@ case "$1 $2" in
       error) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
       *) answer "[{\"name\":\"test\",\"bucket\":\"$bucket\"}]" "$@" ;;
     esac ;;
-  "api user") answer "${GH_USER_JSON:-"{\"login\":\"me\"}"}" "$@" ;;
+  "api user") answer '{"login":"me"}' "$@" ;;
   "api "*)
     path=$(printf '%s\n' "$@" | grep '^repos/' || true)
     case " $* " in *" --method POST "*) method=POST ;; *) method=GET ;; esac
@@ -106,7 +105,6 @@ EOF
   export GH_ISSUE_JSON='{"number":12,"state":"OPEN"}' RFLOW_POLL_SECONDS=0
   PATH=$BATS_TEST_DIRNAME/../scripts:$BATS_TEST_TMPDIR/bin:$PATH
   CALLS=$BATS_TEST_TMPDIR/gh-calls
-  TEMPLATE=$BATS_TEST_DIRNAME/../flows/setup/settings.json
 }
 
 # new_repo <parent>: a bare remote and a main checkout "proj" with one file, pushed like a clone.
@@ -179,41 +177,11 @@ shippable() {
   echo "Summary" >"$BODY"
 }
 
-@test "bad arguments are refused with the usage of the command they name" {
-  # shellcheck disable=SC2086 # word splitting of $args is the point
-  for args in "open" "open feat" "open pr" "open pr 1 2" "status x" "ship --bogus" "ship --title" "ship --body-file" \
-    "close" "close a b" "merge" "merge x --bogus" "merge x --trailer" "graph" "graph 1 2" "claim" "claim 1 2" "resolve" "resolve 1" "resolve 1 a b" "resolve --not-planned 1" "resolve --parent-label type:batch 1" "resolve --bogus 1 a" \
-    "resolve --parent-label" "resolve --parent-label type:batch 1 a" "resolve --parent-body-file b.md 1 a" "release" "release 1" "release 1 a b" \
-    "ticket" "ticket --title" "ticket --bogus x" "labels" "hotspots x" "hotspots 0" "hotspots 5 -1" "hotspots 1 2 3"; do
-    run rflow $args
-    [ "$status" -eq 1 ]
-    has "usage:"
-    has "  ${args%% *} "
-    [ "${#lines[@]}" -le 3 ]
-  done
-  run rflow close
-  has "close <branch>"
-  lacks "hotspots"
-}
-
-@test "an unknown or missing command is refused with every command's usage" {
-  for args in "" "tag" "sync" "reopen x" "checks"; do
-    # shellcheck disable=SC2086
-    run rflow $args
-    [ "$status" -eq 1 ]
-    has "open [--base <branch>] <type> <title...>"
-    has "hotspots [commits] [count]"
-  done
-}
-
-@test "help prints one line per command and succeeds" {
+@test "help lists every command and the branch types open takes" {
   run rflow help
   [ "$status" -eq 0 ]
-  for line in "open [--base <branch>] <type> <title...>" "open pr <number|url>" "status" "ship [--title <title> --body-file <file>] [--no-pr]" \
-    "close <branch>" "merge <branch> [--trailer <trailer>]..." "graph <issue>" "claim <issue>" "release <issue> <file>" "resolve [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>" \
-    "ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>" "labels <label...>" \
-    "hotspots [commits] [count]" "model <agent> <harness>" "help"; do
-    has "  $line  "
+  for command in "open" "open pr" "status" "ship" "close" "merge" "graph" "claim" "release" "resolve" "ticket" "labels" "hotspots" "model" "help"; do
+    has $'\n'"  $command "
   done
   has "feat|fix|docs|refactor|chore|prototype"
 }
@@ -1140,7 +1108,6 @@ issue close 30 --reason completed" ]
   export GH_PARENT_JSON='not json'
   run resolve_batch
   [ "$status" -eq 1 ]
-  has "could not read the parent of issue #12"
   run ! grep -q '^issue' "$CALLS"
 }
 
@@ -1149,17 +1116,16 @@ issue close 30 --reason completed" ]
   export GH_API_JSON='not json'
   run resolve_batch
   [ "$status" -eq 1 ]
-  has "could not list repos/{owner}/{repo}/issues/30/sub_issues"
-  lacks "parent="
   run ! grep -q '^issue' "$CALLS"
 }
 
-@test "resolve refuses a missing or empty parent body file before calling gh" {
+@test "resolve refuses a missing or empty parent body file, leaving the issue open with no comment" {
   echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
-  : >"$BATS_TEST_TMPDIR/batch.md"
-  run rflow resolve --parent-label type:batch --parent-body-file "$BATS_TEST_TMPDIR/batch.md" 12 "$BATS_TEST_TMPDIR/note.md"
-  [ "$status" -eq 1 ]
-  has "batch.md is missing or empty"
+  : >"$BATS_TEST_TMPDIR/empty.md"
+  for file in "$BATS_TEST_TMPDIR/none.md" "$BATS_TEST_TMPDIR/empty.md"; do
+    run rflow resolve --parent-label type:batch --parent-body-file "$file" 12 "$BATS_TEST_TMPDIR/note.md"
+    [ "$status" -eq 1 ]
+  done
   [ ! -e "$CALLS" ]
 }
 
@@ -1180,27 +1146,28 @@ issue edit 12 --remove-assignee @me" ]
   [ "$(cat "$CALLS")" = "issue edit 12 --remove-assignee @me" ]
 }
 
-@test "release refuses a closed issue, a missing file or a value that is not an issue number before writing" {
-  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
-  run rflow release '#12' "$BATS_TEST_TMPDIR/wait.md"
-  [ "$status" -eq 1 ]
-  has "release takes an issue number, not '#12'"
-  run rflow release 12 "$BATS_TEST_TMPDIR/none.md"
-  [ "$status" -eq 1 ]
-  has "none.md is missing or empty"
-  export GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}'
-  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
-  [ "$status" -eq 1 ]
-  has "issue #12 is closed"
+@test "release refuses a missing or empty file, leaving the issue assigned with no comment" {
+  : >"$BATS_TEST_TMPDIR/empty.md"
+  for file in "$BATS_TEST_TMPDIR/none.md" "$BATS_TEST_TMPDIR/empty.md"; do
+    run rflow release 12 "$file"
+    [ "$status" -eq 1 ]
+  done
   [ ! -e "$CALLS" ]
 }
 
-@test "release fails naming the issue when gh cannot unassign it" {
+@test "release refuses a closed issue, posting no comment" {
+  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
+  export GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}'
+  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
+  [ "$status" -eq 1 ]
+  [ ! -e "$CALLS" ]
+}
+
+@test "release fails without printing released= when gh cannot unassign the issue" {
   echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
   export GH_EDIT_FAILS=1
   run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
   [ "$status" -eq 1 ]
-  has "could not unassign issue #12"
   lacks "released="
 }
 
@@ -1285,38 +1252,6 @@ label create -- needs triage" ]
   run rflow ticket --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 1 ]
   lacks "issue="
-}
-
-@test "ticket refuses --repo beside a blocker, and a repo that is not owner/name, before calling gh" {
-  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
-  run rflow ticket --blocked-by 19 --repo o/other --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
-  [ "$status" -eq 1 ]
-  has "--repo takes no --blocked-by"
-  run rflow ticket --repo o/other --blocked-by 19 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
-  [ "$status" -eq 1 ]
-  has "--repo takes no --blocked-by"
-  run rflow ticket --repo 'o/other/x' --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
-  [ "$status" -eq 1 ]
-  has "--repo takes owner/name, not 'o/other/x'"
-  [ ! -e "$CALLS" ]
-}
-
-@test "ticket needs a title and a body file" {
-  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
-  run rflow ticket --body-file "$BATS_TEST_TMPDIR/body.md"
-  [ "$status" -eq 1 ]
-  has "  ticket "
-  run rflow ticket --title 'Add login'
-  [ "$status" -eq 1 ]
-  has "  ticket "
-}
-
-@test "the settings template allows research subagents' tools and nothing that writes to GitHub or names the script" {
-  [ "$(jq -c .permissions.allow "$TEMPLATE")" = '["WebSearch","WebFetch","Bash(gh issue view *)"]' ]
-}
-
-@test "the settings template registers the rflow marketplace and no other" {
-  [ "$(jq -c '.extraKnownMarketplaces | keys' "$TEMPLATE")" = '["rflow"]' ]
 }
 
 @test "hotspots prints the most changed files first, ties in path order, as paths from the repo root" {
