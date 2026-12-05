@@ -8,7 +8,7 @@ import { basename, dirname, join } from "node:path";
 
 import plugin from "../opencode/plugin.js";
 import { toolActions } from "../opencode/tool-actions.js";
-import { agentFiles, childDirectories, packedFiles, repoRoot } from "./repo.js";
+import { agentFiles, childDirectories, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
 
 /** Parses a JSON file named relative to the repo root. */
 const readJson = (path) => JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
@@ -91,6 +91,12 @@ const rflowSkillFiles = new Map(
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
 
+/** The `argument-hint` a skill's SKILL.md sets without its surrounding double quotes, or undefined when it sets none or an empty value. */
+const argumentHint = (name) =>
+  /^argument-hint:\s*(.*)$/m
+    .exec(splitFrontmatter(readFileSync(rflowSkillFiles.get(name), "utf8")).frontmatter)?.[1]
+    .replace(/^"(.*)"$/, "$1") || undefined;
+
 before(() => {
   // OpenCode starts plugins from the user's project, never the plugin root.
   process.chdir(tmpdir());
@@ -158,10 +164,33 @@ test("each user-invoked skill has a command of the same name and model-invoked s
     [...commands.keys()].sort(),
     userInvoked.map((skill) => skill.id).sort(),
   );
-  for (const skill of userInvoked) {
-    assert.equal(commands.get(skill.id).description, skill.description, skill.id);
-  }
   assert.ok(commands.size > 0);
+});
+
+// OpenCode's slash menu shows only a command's description, cut off at the
+// popup edge, so the hint leads it.
+test("a command's description is its skill's argument-hint and description, or the description alone when the skill sets no hint", async () => {
+  const skills = await registeredSkills();
+  const { commands } = await registeredCommands();
+  let hinted = 0;
+
+  for (const command of commands.values()) {
+    const skill = skills.get(command.name);
+    const hint = argumentHint(skill.name);
+    if (hint !== undefined) hinted += 1;
+    assert.equal(command.description, hint === undefined ? skill.description : `${hint} ${skill.description}`, command.name);
+  }
+  assert.ok(hinted > 0, "found no command whose skill sets argument-hint");
+});
+
+// Only a person types arguments, so the hint stays out of what the model reads.
+test("no registered skill's description holds its argument-hint", async () => {
+  const skills = await registeredSkills();
+
+  for (const name of rflowSkillNames) {
+    const hint = argumentHint(name);
+    if (hint !== undefined) assert.ok(!skills.get(`rflow:${name}`).description.includes(hint), name);
+  }
 });
 
 const leftoverText = /\$\{CLAUDE_|\$ARGUMENTS|EnterWorktree|ExitWorktree|isolation: "worktree"|Agent call|mattpocock-skills|setup-matt-pocock-skills/;
