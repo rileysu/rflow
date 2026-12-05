@@ -91,11 +91,11 @@ const rflowSkillFiles = new Map(
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
 
-/** The `argument-hint` a skill's SKILL.md sets without its surrounding double quotes, or undefined when it sets none. */
+/** The `argument-hint` a skill's SKILL.md sets without its surrounding double quotes, or undefined when it sets none or an empty value. */
 const argumentHint = (name) =>
   /^argument-hint:\s*(.*)$/m
     .exec(splitFrontmatter(readFileSync(rflowSkillFiles.get(name), "utf8")).frontmatter)?.[1]
-    .replace(/^"(.*)"$/, "$1");
+    .replace(/^"(.*)"$/, "$1") || undefined;
 
 before(() => {
   // OpenCode starts plugins from the user's project, never the plugin root.

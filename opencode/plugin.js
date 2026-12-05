@@ -30,7 +30,7 @@ import { toolActions } from "./tool-actions.js";
  * @property {string} name
  * @property {string} description
  * @property {boolean} disableModelInvocation
- * @property {string | undefined} argumentHint what a person types after the slash command, or undefined when the file sets none
+ * @property {string | undefined} argumentHint what a person types after the slash command, or undefined when the file sets none or an empty value
  * @property {string[] | undefined} tools Claude Code tool names, or undefined when the file sets none
  */
 
@@ -102,7 +102,7 @@ function parseMarkdownFile(text) {
       name: fields.get("name") ?? "",
       description: fields.get("description") ?? "",
       disableModelInvocation: fields.get("disable-model-invocation") === "true",
-      argumentHint: fields.get("argument-hint"),
+      argumentHint: fields.get("argument-hint") || undefined,
       tools: fields.get("tools")?.split(",").map((tool) => tool.trim()).filter(Boolean),
     },
     body: text.slice(match?.[0].length ?? 0),
