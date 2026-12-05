@@ -2,24 +2,16 @@
 // with a fake `ctx` that records what each domain's `transform` receives.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, dirname, join } from "node:path";
 
 import plugin from "../opencode/plugin.js";
-
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+import { toolActions } from "../opencode/tool-actions.js";
+import { agentFiles, childDirectories, packedFiles, repoRoot, splitFrontmatter } from "./repo.js";
 
 /** Parses a JSON file named relative to the repo root. */
 const readJson = (path) => JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
-
-/** The files `npm pack` would ship, each with its path and mode. */
-function packedFiles() {
-  const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: repoRoot, encoding: "utf8" }));
-  return pack.files;
-}
 
 /**
  * A fake V2 `ctx` whose `skill.transform`, `agent.transform` and
@@ -88,19 +80,22 @@ async function registeredCommands() {
   return { commands: new Map(commands.map((command) => [command.name, command])), prompts };
 }
 
-/** The skill directories in one section of the tree, leaving out files such as a Finder .DS_Store. */
-const skillNames = (section) =>
-  readdirSync(join(repoRoot, section), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+/** The skill names in one section of the tree. */
+const skillNames = (section) => childDirectories(join(repoRoot, section)).map((dir) => basename(dir));
 
 /** Each rflow skill's name mapped to its SKILL.md path, from both sections of the tree. */
 const rflowSkillFiles = new Map(
   ["flows", "practices"].flatMap((section) =>
-    skillNames(section).map((name) => [name, join(repoRoot, section, name, "SKILL.md")]),
+    childDirectories(join(repoRoot, section)).map((dir) => [basename(dir), join(dir, "SKILL.md")]),
   ),
 );
 const rflowSkillNames = [...rflowSkillFiles.keys()];
+
+/** The `argument-hint` a skill's SKILL.md sets without its surrounding double quotes, or undefined when it sets none or an empty value. */
+const argumentHint = (name) =>
+  /^argument-hint:\s*(.*)$/m
+    .exec(splitFrontmatter(readFileSync(rflowSkillFiles.get(name), "utf8")).frontmatter)?.[1]
+    .replace(/^"(.*)"$/, "$1") || undefined;
 
 before(() => {
   // OpenCode starts plugins from the user's project, never the plugin root.
@@ -133,90 +128,13 @@ test("every rflow skill registers as rflow:<directory name> with its description
   }
 });
 
-test("user-invoked rflow skills carry autoinvoke false and rflow:finish does not", async () => {
+test("a skill is autoinvoked unless its SKILL.md sets disable-model-invocation: true", async () => {
   const skills = await registeredSkills();
 
   for (const name of rflowSkillNames) {
     const skillFile = readFileSync(rflowSkillFiles.get(name), "utf8");
     const userInvoked = /^disable-model-invocation: true$/m.test(skillFile);
     assert.equal(skills.get(`rflow:${name}`).autoinvoke === false, userInvoked, `rflow:${name}`);
-  }
-  assert.notEqual(skills.get("rflow:finish").autoinvoke, false);
-});
-
-test("every skill named in a Skill tool call is a registered id", async () => {
-  const skills = await registeredSkills();
-  const skillToolCall = /Skill tool (?:with|twice, for|three times, for) ((?:["`][^"`]+["`](?:, | and )?)+)/g;
-  let calls = 0;
-
-  for (const skill of skills.values()) {
-    for (const call of skill.content.matchAll(skillToolCall)) {
-      for (const [, id] of call[1].matchAll(/["`]([^"`]+)["`]/g)) {
-        assert.ok(skills.has(id), `${skill.id} calls the Skill tool with unregistered ${id}`);
-        calls += 1;
-      }
-    }
-  }
-  assert.ok(calls > 0, "found no Skill tool calls");
-});
-
-// A skill names another as `rflow:<name>` or as its bare name in backticks, and a
-// name that matches no skill or agent points the reader at nothing.
-test("every skill or agent that a skill, agent or reference names is registered", async () => {
-  const skills = await registeredSkills();
-  const agents = await registeredAgents();
-  const texts = [
-    ...[...skills.values()].map((skill) => [skill.id, skill.content]),
-    ...[...agents.values()].map((agent) => [agent.id, agent.system]),
-    ...readdirSync(join(repoRoot, "references")).map((name) => [name, readFileSync(join(repoRoot, "references", name), "utf8")]),
-  ];
-  const named = /rflow:([a-z]+(?:-[a-z]+)*)|`([a-z]+(?:-[a-z]+)+)`/g;
-
-  for (const [source, text] of texts) {
-    for (const [, prefixed, bare] of text.matchAll(named)) {
-      const id = `rflow:${prefixed ?? bare}`;
-      assert.ok(skills.has(id) || agents.has(id), `${source} names unregistered ${prefixed ?? bare}`);
-    }
-  }
-});
-
-// The review-code practice owns every review question, so a question defined
-// elsewhere can drift from it.
-test("review-code defines each review question once and no other skill defines one", async () => {
-  const skills = await registeredSkills();
-  const questionHeading = /^#+ (Standards|Design|Spec|Bug|Doc drift)$/gm;
-
-  const defined = [...skills.get("rflow:review-code").content.matchAll(questionHeading)].map(([, name]) => name);
-  assert.deepEqual(defined.sort(), ["Bug", "Design", "Doc drift", "Spec", "Standards"]);
-  for (const skill of skills.values()) {
-    if (skill.id === "rflow:review-code") continue;
-    assert.deepEqual([...skill.content.matchAll(questionHeading)].map(([heading]) => heading), [], skill.id);
-  }
-});
-
-// A skill's other files are private to it and can be renamed without notice, so
-// another skill reaches it only through its SKILL.md.
-test("no skill names a file inside another skill's directory other than its SKILL.md", async () => {
-  const skills = await registeredSkills();
-  const skillPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:flows|practices)/([a-z-]+)/([\\w./-]*\\w)`, "g");
-
-  for (const skill of skills.values()) {
-    for (const [path, owner, file] of skill.content.matchAll(skillPath)) {
-      assert.ok(`rflow:${owner}` === skill.id || file === "SKILL.md", `${skill.id} names ${path}`);
-    }
-  }
-});
-
-test("no registered skill or shared reference holds a mattpocock-skills id", async () => {
-  const skills = await registeredSkills();
-  const pocockId = /mattpocock-skills/;
-
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.id, pocockId);
-    assert.doesNotMatch(skill.content, pocockId, skill.id);
-  }
-  for (const name of readdirSync(join(repoRoot, "references"))) {
-    assert.doesNotMatch(readFileSync(join(repoRoot, "references", name), "utf8"), pocockId, name);
   }
 });
 
@@ -237,39 +155,6 @@ test("a ctx without skill.transform makes setup log one line and return", async 
   }
 });
 
-test("no registered content contains ${CLAUDE_, and every substituted path exists", async () => {
-  const skills = await registeredSkills();
-  const pluginPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[\\w./-]+`, "g");
-  let scriptCalls = 0;
-
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.content, /\$\{CLAUDE_/, skill.id);
-    for (const [path] of skill.content.matchAll(pluginPath)) {
-      assert.ok(existsSync(path), `${skill.id} names missing ${path}`);
-      if (path.endsWith("/scripts/rflow")) {
-        accessSync(path, constants.X_OK);
-        scriptCalls += 1;
-      }
-    }
-  }
-  assert.ok(scriptCalls > 0, "found no script calls");
-});
-
-test("the integrator removes each developer's worktree with rflow close", async () => {
-  const integrator = (await registeredAgents()).get("rflow:integrator");
-
-  assert.match(integrator.system, /scripts\/rflow" close '<developer branch>'/);
-  assert.doesNotMatch(integrator.system, /\$\{CLAUDE_/);
-});
-
-test("no registered skill holds Claude-only worktree or subagent text", async () => {
-  const skills = await registeredSkills();
-
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.content, /isolation: "worktree"|Agent call|EnterWorktree|ExitWorktree/, skill.id);
-  }
-});
-
 test("each user-invoked skill has a command of the same name and model-invoked skills have none", async () => {
   const skills = await registeredSkills();
   const { commands } = await registeredCommands();
@@ -279,38 +164,52 @@ test("each user-invoked skill has a command of the same name and model-invoked s
     [...commands.keys()].sort(),
     userInvoked.map((skill) => skill.id).sort(),
   );
-  for (const skill of userInvoked) {
-    assert.equal(commands.get(skill.id).description, skill.description, skill.id);
-  }
   assert.ok(commands.size > 0);
-  assert.ok(!commands.has("rflow:finish"));
 });
 
-/**
- * One practice copied from Pocock's package, marked by the adapted header its SKILL.md opens with.
- * @typedef {object} PracticeCopy
- * @property {string} name
- * @property {string[]} files every file the copy ships, relative to its directory
- */
+// OpenCode's slash menu shows only a command's description, cut off at the
+// popup edge, so the hint leads it.
+test("a command's description is its skill's argument-hint and description, or the description alone when the skill sets no hint", async () => {
+  const skills = await registeredSkills();
+  const { commands } = await registeredCommands();
+  let hinted = 0;
 
-/** @type {readonly PracticeCopy[]} */
-const practiceCopies = [
-  { name: "grilling", files: ["SKILL.md", "templates/round.md"] },
-  { name: "document-domain", files: ["SKILL.md", "templates/glossary.md"] },
-  { name: "document-decisions", files: ["SKILL.md", "templates/adr.md"] },
-  { name: "diagnose-bugs", files: ["SKILL.md", "templates/hitl-loop.sh"] },
-  { name: "design-code", files: ["SKILL.md", "mocking.md", "tests.md"] },
-  { name: "review-code", files: ["SKILL.md", "templates/agent-review.md"] },
-  { name: "develop", files: ["SKILL.md", "templates/agent-branch.md", "templates/agent-work-item.md"] },
-  { name: "write-pr", files: ["SKILL.md", "templates/pr.md"] },
-  { name: "research", files: ["SKILL.md", "templates/agent-question.md"] },
-  { name: "prototype", files: ["SKILL.md"] },
-];
+  for (const command of commands.values()) {
+    const skill = skills.get(command.name);
+    const hint = argumentHint(skill.name);
+    if (hint !== undefined) hinted += 1;
+    assert.equal(command.description, hint === undefined ? skill.description : `${hint} ${skill.description}`, command.name);
+  }
+  assert.ok(hinted > 0, "found no command whose skill sets argument-hint");
+});
 
-// The plugin rewrites only SKILL.md, so a supporting file reaches OpenCode as written.
+// Only a person types arguments, so the hint stays out of what the model reads.
+test("no registered skill's description holds its argument-hint", async () => {
+  const skills = await registeredSkills();
+
+  for (const name of rflowSkillNames) {
+    const hint = argumentHint(name);
+    if (hint !== undefined) assert.ok(!skills.get(`rflow:${name}`).description.includes(hint), name);
+  }
+});
+
 const leftoverText = /\$\{CLAUDE_|\$ARGUMENTS|EnterWorktree|ExitWorktree|isolation: "worktree"|Agent call|mattpocock-skills|setup-matt-pocock-skills/;
 
-test("references are free of Claude-only text and Pocock ids", () => {
+// The plugin rewrites only SKILL.md and an agent's body, so a reference or a
+// skill's supporting file reaches OpenCode as written.
+test("every file OpenCode reads from a skill, an agent or references/ is free of Claude-only text and Pocock ids", async () => {
+  const skills = await registeredSkills();
+  const agents = await registeredAgents();
+
+  for (const [name, skillFile] of rflowSkillFiles) {
+    const dir = dirname(skillFile);
+    for (const file of readdirSync(dir, { recursive: true })) {
+      if (!statSync(join(dir, file)).isFile()) continue;
+      const text = file === "SKILL.md" ? skills.get(`rflow:${name}`).content : readFileSync(join(dir, file), "utf8");
+      assert.doesNotMatch(text, leftoverText, `${name}/${file}`);
+    }
+  }
+  for (const [id, agent] of agents) assert.doesNotMatch(agent.system, leftoverText, id);
   for (const name of readdirSync(join(repoRoot, "references"))) {
     assert.doesNotMatch(readFileSync(join(repoRoot, "references", name), "utf8"), leftoverText, name);
   }
@@ -325,34 +224,15 @@ test("every agent names a tier that setup's models.json maps for both harnesses"
   }
 });
 
-test("the 10 copied practices register as autoinvoked rflow skills from practices/, with no slash command", async () => {
+// Flows call practices through the Skill tool, which reaches only a skill the
+// model may invoke.
+test("every practice registers as an autoinvoked skill with no slash command", async () => {
   const skills = await registeredSkills();
   const { commands } = await registeredCommands();
-  const adapted = skillNames("practices").filter((name) =>
-    /^<!-- Adapted from mattpocock\/skills /m.test(readFileSync(join(repoRoot, "practices", name, "SKILL.md"), "utf8")),
-  );
 
-  assert.deepEqual(practiceCopies.map(({ name }) => name).sort(), adapted.sort());
-  for (const { name } of practiceCopies) {
-    const skill = skills.get(`rflow:${name}`);
-    assert.ok(skill, name);
-    assert.equal(skill.path, join(repoRoot, "practices", name, "SKILL.md"));
-    assert.equal(skill.autoinvoke, true, name);
+  for (const name of skillNames("practices")) {
+    assert.equal(skills.get(`rflow:${name}`).autoinvoke, true, name);
     assert.ok(!commands.has(`rflow:${name}`), name);
-  }
-});
-
-test("every file of the copied practices is free of Claude-only text and Pocock ids, supporting files included", async () => {
-  const skills = await registeredSkills();
-
-  for (const { name, files } of practiceCopies) {
-    for (const file of files) {
-      // OpenCode reads SKILL.md as the plugin rewrote it and every other file as written.
-      const text = file === "SKILL.md"
-        ? skills.get(`rflow:${name}`).content
-        : readFileSync(join(repoRoot, "practices", name, file), "utf8");
-      assert.doesNotMatch(text, leftoverText, `${name}/${file}`);
-    }
   }
 });
 
@@ -374,14 +254,6 @@ test("a command's execute prompts the session with its skill attached and the ty
       delivery: "steer",
     },
   ]);
-});
-
-test("no registered content contains $ARGUMENTS", async () => {
-  const skills = await registeredSkills();
-
-  for (const skill of skills.values()) {
-    assert.doesNotMatch(skill.content, /\$ARGUMENTS/, skill.id);
-  }
 });
 
 test("a ctx without command.transform registers the skills and skips the commands with one logged line", async (t) => {
@@ -437,100 +309,60 @@ test("the packed plugin holds flows/, practices/, references/ and an executable 
   assert.equal(modes.get("scripts/rflow") & 0o111, 0o111, "scripts/rflow is executable");
 });
 
-// The checkout holds files the package leaves out, such as .claude-plugin/, so a path
-// that exists here can still be missing from an OpenCode install.
-test("every path a registered skill or agent names under the plugin root is in the packed plugin", async () => {
-  const packed = packedFiles().map((file) => `${repoRoot}/${file.path}`);
-  const pluginPath = new RegExp(`${repoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[\\w./-]*\\w`, "g");
-  const contents = [...(await registeredSkills()).values(), ...(await registeredAgents()).values()].map(
-    (entry) => [entry.id, entry.content ?? entry.system],
-  );
-
-  for (const [id, content] of contents) {
-    for (const [path] of content.matchAll(pluginPath)) {
-      assert.ok(packed.some((file) => file === path || file.startsWith(`${path}/`)), `${id} names unpacked ${path}`);
-    }
-  }
-});
-
 test("the packed plugin holds no agents/openai.yaml", () => {
   assert.deepEqual(packedFiles().map((file) => file.path).filter((path) => path.endsWith("openai.yaml")), []);
 });
 
-test("every agent in agents/ registers as an rflow:<file name> subagent with its body as the system prompt", async () => {
+test("every agent in agents/ registers as an rflow:<file name> subagent with its frontmatter and its body as the system prompt", async () => {
   const agents = await registeredAgents();
-  const agentNames = readdirSync(join(repoRoot, "agents")).map((file) => file.replace(/\.md$/, ""));
 
-  assert.deepEqual([...agents.keys()].sort(), agentNames.map((name) => `rflow:${name}`).sort());
-  const reviewer = agents.get("rflow:reviewer");
-  assert.equal(reviewer.name, "reviewer");
-  assert.equal(reviewer.mode, "subagent");
-  assert.match(reviewer.description, /^Answers every code review question a review asks/);
-  assert.match(reviewer.system, /^\n?# Reviewer\n/);
-  assert.doesNotMatch(reviewer.system, /^---/);
+  assert.deepEqual([...agents.keys()].sort(), agentFiles.map(({ id }) => id).sort());
+  for (const { id, name, description, body } of agentFiles) {
+    const agent = agents.get(id);
+    assert.equal(agent.name, name, id);
+    assert.equal(agent.description, description, id);
+    assert.equal(agent.mode, "subagent", id);
+    assert.equal(agent.system.trimStart().split("\n")[0], body.trimStart().split("\n")[0], id);
+    assert.doesNotMatch(agent.system, /^---$/m, id);
+  }
 });
 
-test("an agent's tools list becomes deny-all plus an allow per listed tool, so the reviewer cannot edit or delegate", async () => {
-  const reviewer = (await registeredAgents()).get("rflow:reviewer");
+// An agent reaches in OpenCode only what its Claude Code tools list allows it, so
+// the reviewer cannot edit and no agent delegates unless it lists Agent.
+test("an agent's tools list becomes deny-all plus an allow for each action of each listed tool", async () => {
+  const agents = await registeredAgents();
 
-  assert.deepEqual(reviewer.permissions[0], { action: "*", resource: "*", effect: "deny" });
-  const allowed = reviewer.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
-  assert.deepEqual(allowed.sort(), ["external_directory", "glob", "grep", "read", "shell"]);
-  for (const rule of reviewer.permissions) assert.equal(rule.resource, "*");
+  for (const { id, tools } of agentFiles) {
+    const [deny, ...allows] = agents.get(id).permissions;
+    if (tools === undefined) {
+      assert.equal(deny, undefined, id);
+      continue;
+    }
+    const expected = new Set(tools.flatMap((tool) => {
+      assert.ok(toolActions.has(tool), `${id} lists ${tool}, which no OpenCode action stands for`);
+      return toolActions.get(tool);
+    }));
+    assert.deepEqual(deny, { action: "*", resource: "*", effect: "deny" }, id);
+    for (const rule of allows) assert.deepEqual({ ...rule, action: "" }, { action: "", resource: "*", effect: "allow" }, id);
+    assert.deepEqual(allows.map((rule) => rule.action).sort(), [...expected].sort(), id);
+  }
 });
 
-test("review-code starts its reviewer through OpenCode's subagent tool by a registered agent id", async () => {
+// Claude Code starts an agent by `subagent_type` and OpenCode by the subagent
+// tool's `agent` parameter, which must name an agent the plugin registered.
+test("every agent a registered skill starts is a registered agent id, and no skill holds subagent_type", async () => {
   const { ctx, skills, agents } = fakeContext();
   await plugin.setup(ctx);
-  const codeReview = skills.find((skill) => skill.id === "rflow:review-code").content;
+  let starts = 0;
 
-  assert.match(codeReview, /through the `subagent` tool with `agent: "rflow:reviewer"`/);
-  assert.doesNotMatch(codeReview, /subagent_type/);
-  for (const [, id] of codeReview.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
-});
-
-test("research starts each researcher through OpenCode's subagent tool by a registered agent id", async () => {
-  const { ctx, skills, agents } = fakeContext();
-  await plugin.setup(ctx);
-  const research = skills.find((skill) => skill.id === "rflow:research").content;
-
-  assert.match(research, /through the `subagent` tool with `agent: "rflow:researcher"`/);
-  assert.doesNotMatch(research, /subagent_type/);
-  for (const [, id] of research.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
-});
-
-test("develop starts each developer and integrator through OpenCode's subagent tool by a registered agent id", async () => {
-  const { ctx, skills, agents } = fakeContext();
-  await plugin.setup(ctx);
-  const develop = skills.find((skill) => skill.id === "rflow:develop").content;
-
-  assert.match(develop, /through the `subagent` tool with `agent: "rflow:developer"`/);
-  assert.match(develop, /through the `subagent` tool with `agent: "rflow:integrator"`/);
-  assert.doesNotMatch(develop, /subagent_type/);
-  for (const [, id] of develop.matchAll(/agent: "([^"]+)"/g)) assert.ok(agents.has(id), id);
-});
-
-test("the developer can edit and call skills but cannot delegate or reach the web", async () => {
-  const developer = (await registeredAgents()).get("rflow:developer");
-  const allowed = developer.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
-
-  assert.deepEqual(developer.permissions[0], { action: "*", resource: "*", effect: "deny" });
-  assert.deepEqual(allowed.sort(), ["edit", "external_directory", "glob", "grep", "read", "shell", "skill"]);
-});
-
-test("the integrator can edit and run commands but cannot call skills, delegate or reach the web", async () => {
-  const integrator = (await registeredAgents()).get("rflow:integrator");
-  const allowed = integrator.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
-
-  assert.deepEqual(integrator.permissions[0], { action: "*", resource: "*", effect: "deny" });
-  assert.deepEqual(allowed.sort(), ["edit", "external_directory", "glob", "grep", "read", "shell"]);
-});
-
-test("the researcher can read and search the web but cannot edit or delegate", async () => {
-  const researcher = (await registeredAgents()).get("rflow:researcher");
-
-  const allowed = researcher.permissions.filter((rule) => rule.effect === "allow").map((rule) => rule.action);
-  assert.deepEqual(allowed.sort(), ["external_directory", "glob", "grep", "read", "shell", "webfetch", "websearch"]);
+  for (const skill of skills) {
+    assert.doesNotMatch(skill.content, /subagent_type/, skill.id);
+    for (const [, id] of skill.content.matchAll(/agent: "([^"]+)"/g)) {
+      assert.ok(agents.has(id), `${skill.id} starts unregistered agent ${id}`);
+      starts += 1;
+    }
+  }
+  assert.ok(starts > 0, "found no agent starts");
 });
 
 test("a ctx without agent.transform logs one line and still registers skills and commands", async (t) => {

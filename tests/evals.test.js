@@ -1,17 +1,62 @@
-// Tests the review eval suite's deterministic parts: the fixture workspace its
-// scaffold builds, and the summary that turns a run's results into the baseline.
+// Tests the eval suite's deterministic parts: where its cases sit, the fixture workspace
+// the review case's scaffold builds, and the summary that turns a run's results into the baseline.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { summarize } from "../evals/summarize.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const fixture = join(repoRoot, "evals", "fixture");
+const evalsDir = join(repoRoot, "evals");
+const fixture = join(evalsDir, "fixture");
+const reviewCase = join(evalsDir, "practices", "review-code", "seeded-branch");
+
+/**
+ * An eval case as `claude plugin eval` finds it, with the name `--case` matches and its runs per arm.
+ * @typedef {{ dir: string, name: string, runs: number }} EvalCase
+ */
+
+/** The value of a top-level `key: value` line in a case file, or null when the file or line is missing. */
+function caseField(dir, key) {
+  for (const file of ["prompt.md", "case.yaml"]) {
+    const path = join(dir, file);
+    const line = existsSync(path) && new RegExp(`^${key}:\\s*(.+?)\\s*$`, "m").exec(readFileSync(path, "utf8"));
+    if (line) return line[1].replace(/^"(.*)"$/, "$1");
+  }
+  return null;
+}
+
+/**
+ * Every case under a directory, found as `claude plugin eval` finds them: a directory holding a
+ * `prompt.md` or `case.yaml` is a case, and any other directory groups the cases beneath it.
+ * @param {string} dir
+ * @returns {EvalCase[]}
+ */
+function casesUnder(dir) {
+  if (existsSync(join(dir, "prompt.md")) || existsSync(join(dir, "case.yaml"))) {
+    return [{ dir, name: caseField(dir, "name") ?? basename(dir), runs: Number(caseField(dir, "runs") ?? 3) }];
+  }
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && join(dir, entry.name) !== join(evalsDir, "results"))
+    .flatMap((entry) => casesUnder(join(dir, entry.name)));
+}
+
+test("every eval case is one scenario under its skill's directory, named after that skill, and runs once", () => {
+  const cases = casesUnder(evalsDir);
+  assert.ok(cases.length > 0, "the suite holds a case");
+  for (const { dir, name, runs } of cases) {
+    const path = relative(evalsDir, dir);
+    const [kind, skill, scenario, ...deeper] = path.split(sep);
+    assert.ok(["flows", "practices"].includes(kind) && scenario && deeper.length === 0, `${path} is not <flows|practices>/<skill>/<scenario>`);
+    assert.ok(existsSync(join(repoRoot, kind, skill, "SKILL.md")), `${path} names no skill in ${kind}/`);
+    assert.ok(name.startsWith(`${skill}-`), `${path} is named ${name}, so --case '${skill}*' misses it`);
+    assert.equal(runs, 1, `${path} runs ${runs} times`);
+  }
+});
 
 /** A new empty directory under the system temp dir, by its real path, since git prints real paths. */
 const tempDir = (prefix) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -58,14 +103,12 @@ test("the fixture's own tests pass on main and on the seeded branch", () => {
   for (const dir of [join(workspace, "tally"), worktree]) run(dir, "node", ["--test"]);
 });
 
-test("each case's scaffold builds the workspace in its working directory and puts the fake gh first on each shell's PATH", () => {
-  for (const name of ["review-code", "implement-review-loop"]) {
-    const sandbox = tempDir("rflow-eval-cwd-");
-    const home = tempDir("rflow-eval-home-");
-    run(sandbox, "bash", [join(repoRoot, "evals", name, "scaffold.sh")], { HOME: home });
-    assert.match(run(join(sandbox, ".worktrees", "tally-feat-budget-report"), "git", ["branch", "--show-current"]), /^feat\/budget-report$/m);
-    assertFakeGhFirst(sandbox, home);
-  }
+test("the review case's scaffold builds the workspace in its working directory and puts the fake gh first on each shell's PATH", () => {
+  const sandbox = tempDir("rflow-eval-cwd-");
+  const home = tempDir("rflow-eval-home-");
+  run(sandbox, "bash", [join(reviewCase, "scaffold.sh")], { HOME: home });
+  assert.match(run(join(sandbox, ".worktrees", "tally-feat-budget-report"), "git", ["branch", "--show-current"]), /^feat\/budget-report$/m);
+  assertFakeGhFirst(sandbox, home);
 });
 
 /** Asserts that each shell started with the given HOME finds the sandbox's fake gh first. */
@@ -88,8 +131,8 @@ test("the scaffold refuses a HOME that already holds a shell startup file, so it
   assert.equal(readFileSync(join(home, ".zshrc"), "utf8"), "# mine\n");
 });
 
-// The seeded defects and decoys, which the graders in evals/review-code and
-// evals/implement-review-loop describe. Each defect breaks one review question.
+// The seeded defects and decoys, which the review case's graders describe. Each defect breaks
+// one review question.
 
 /** A file of the seeded branch as it stands in the worktree. */
 const branchFile = (path) => readFileSync(join(worktree, path), "utf8");
@@ -146,18 +189,17 @@ test("decoys: remaining goes negative, bin/ lets errors propagate, and the CLI e
   assert.match(branchFile("src/report.js"), /remaining: budget - spent/);
 });
 
-/** The grader names of an eval case, as its run results give them. */
-const caseGraderNames = (name) =>
-  readdirSync(join(repoRoot, "evals", name, "graders"))
-    .map((file) => file.replace(/\.md$/, ""))
-    .sort();
+/** The review case's name, which a run's results key on. */
+const reviewCaseName = caseField(reviewCase, "name");
 
-const graderNames = caseGraderNames("review-code");
+/** The review case's grader names, as its run results give them. */
+const graderNames = readdirSync(join(reviewCase, "graders"))
+  .map((file) => file.replace(/\.md$/, ""))
+  .sort();
 
-test("each eval case grades every seeded defect and decoy by the names the summary reads", () => {
+test("the review case grades every seeded defect and decoy by the names the summary reads", () => {
   assert.equal(graderNames.filter((name) => name.startsWith("defect-")).length, 5, "one defect per review question");
   assert.equal(graderNames.filter((name) => name.startsWith("decoy-")).length, 3, "3 decoys");
-  assert.deepEqual(caseGraderNames("implement-review-loop"), graderNames);
 });
 
 // The summary of a run of the suite, read from its aggregate-result.json and each run's trace.
@@ -178,7 +220,7 @@ test("the summary names each run's defects caught and the decoys it raised a fin
   const results = {
     cases: [
       {
-        name: "review-code",
+        name: reviewCaseName,
         arms: {
           with: [
             resultRun(["defect-spec", "defect-bug", "decoy-negative-remaining", "decoy-uncaught-errors", "fake-gh-served-issue"]),
@@ -189,7 +231,7 @@ test("the summary names each run's defects caught and the decoys it raised a fin
     ],
   };
   const [summary] = summarize(results, () => null);
-  assert.equal(summary.name, "review-code");
+  assert.equal(summary.name, reviewCaseName);
   assert.deepEqual(
     summary.runs.map((run) => run.defectsCaught),
     [["bug", "spec"], ["bug", "design", "doc-drift", "spec", "standards"]],
@@ -225,7 +267,7 @@ test("the summary counts a run's tokens over every model from the trace's result
       },
     }),
   };
-  const results = { cases: [{ name: "review-code", arms: { with: [resultRun([], { tracePath: "/runs/1/trace.jsonl" }), resultRun([])] } }] };
+  const results = { cases: [{ name: reviewCaseName, arms: { with: [resultRun([], { tracePath: "/runs/1/trace.jsonl" }), resultRun([])] } }] };
   const [summary] = summarize(results, (path) => traces[path] ?? null);
   assert.deepEqual(summary.runs[0].tokens, { total: 3532, complete: true });
   assert.equal(summary.runs[0].costUsd, 1.25);
@@ -238,7 +280,7 @@ test("a trace cut off before its result counts the tokens of each message it hol
     assistant("m1", [{ type: "tool_use", id: "t1", name: "Agent", input: {} }], null, usage(10, 5, 100, 0)),
     assistant("s1", [{ type: "text", text: "b" }], "t1", usage(1, 1, 1, 1)),
   );
-  const results = { cases: [{ name: "implement-review-loop", arms: { with: [resultRun([], { tracePath: "t" })] } }] };
+  const results = { cases: [{ name: reviewCaseName, arms: { with: [resultRun([], { tracePath: "t" })] } }] };
   const [summary] = summarize(results, () => cutOff);
   assert.deepEqual(summary.runs[0].tokens, { total: 119, complete: false });
 });
@@ -259,7 +301,7 @@ test("the summary splits a run's reviewers into rounds at each other agent, nami
     assistant("sub", [{ type: "tool_use", id: "nested", name: "Agent", input: { subagent_type: "rflow:reviewer", prompt: "x" } }], "fix-1"),
     agentCall("r2", "rflow:reviewer", brief("Every question", fixes)),
   );
-  const results = { cases: [{ name: "implement-review-loop", arms: { with: [resultRun([], { tracePath: "t" })] } }] };
+  const results = { cases: [{ name: reviewCaseName, arms: { with: [resultRun([], { tracePath: "t" })] } }] };
   const [summary] = summarize(results, () => loop);
   assert.deepEqual(summary.runs[0].rounds, [
     { reviewers: 5, scopes: [whole] },
@@ -276,7 +318,7 @@ test("summarize.js prints each case's runs and their mean as a table, reading tr
   const results = {
     cases: [
       {
-        name: "review-code",
+        name: reviewCaseName,
         arms: {
           with: [
             resultRun(["defect-spec", "defect-bug", "decoy-uncaught-errors", "decoy-exit-code"], { tracePath: "a.jsonl" }),
@@ -290,7 +332,7 @@ test("summarize.js prints each case's runs and their mean as a table, reading tr
   };
   writeFileSync(join(dir, "aggregate-result.json"), JSON.stringify(results));
   const table = run(repoRoot, "node", [join(repoRoot, "evals", "summarize.js"), dir]);
-  assert.match(table, /^## review-code$/m);
+  assert.equal(table.split("\n")[0], `## ${reviewCaseName}`);
   assert.match(table, /^\| 1 \| 2 \(bug, spec\) \| 1 \(negative-remaining\) \| 1,000 \| \$1\.25 \| /m);
   assert.match(table, /^\| 2 \| 3 \(bug, design, spec\) \| 0 \| 3,000 \| \$1\.25 \| /m);
   assert.match(table, /^\| Mean \| 2\.5 \| 0\.5 \| 2,000 \| \$1\.25 \| /m);
