@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+
+- An OpenCode slash command whose flow sets `argument-hint` shows the hint first in its description, eg `/rflow:implement` reads `<ticket or spec issue number or URL> Implement an Implementation ticket...`, since OpenCode's command has no hint field and its slash menu cuts a description off at the popup edge. The registered skill keeps its own description. Before, the OpenCode plugin dropped `argument-hint`, so `audit`, `implement`, `investigate`, `plan` and `wayfinder` showed no hint in OpenCode.
+
 ## 1.5.2
 
 - `rflow:write-pr`'s opening comment names only files the plugin ships. Before, it said the skill credits its Summary visuals in `CREDITS.md`, a file the plugin stopped shipping when `rflow:pr` became `rflow:pr-writing`.

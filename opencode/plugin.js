@@ -30,6 +30,7 @@ import { toolActions } from "./tool-actions.js";
  * @property {string} name
  * @property {string} description
  * @property {boolean} disableModelInvocation
+ * @property {string | undefined} argumentHint what a person types after the slash command, or undefined when the file sets none
  * @property {string[] | undefined} tools Claude Code tool names, or undefined when the file sets none
  */
 
@@ -101,6 +102,7 @@ function parseMarkdownFile(text) {
       name: fields.get("name") ?? "",
       description: fields.get("description") ?? "",
       disableModelInvocation: fields.get("disable-model-invocation") === "true",
+      argumentHint: fields.get("argument-hint"),
       tools: fields.get("tools")?.split(",").map((tool) => tool.trim()).filter(Boolean),
     },
     body: text.slice(match?.[0].length ?? 0),
@@ -108,21 +110,33 @@ function parseMarkdownFile(text) {
 }
 
 /**
+ * An rflow skill as OpenCode registers it, plus the argument hint its slash
+ * command shows, which stays out of the skill since only a person types
+ * arguments.
+ * @typedef {object} RflowSkill
+ * @property {SkillInfo} info
+ * @property {string | undefined} argumentHint
+ */
+
+/**
  * The OpenCode skill in a directory, with id `rflow:<directory name>` and its
  * content rewritten.
  * @param {string} skillDir absolute skill directory
- * @returns {SkillInfo}
+ * @returns {RflowSkill}
  */
 function readSkill(skillDir) {
   const { frontmatter, body } = parseMarkdownFile(readFileSync(join(skillDir, "SKILL.md"), "utf8"));
   const id = `rflow:${basename(skillDir)}`;
   return {
-    id,
-    name: frontmatter.name || id,
-    description: frontmatter.description,
-    autoinvoke: !frontmatter.disableModelInvocation,
-    path: join(skillDir, "SKILL.md"),
-    content: rewrite(body, { pluginRoot: packageRoot, skillDir }),
+    info: {
+      id,
+      name: frontmatter.name || id,
+      description: frontmatter.description,
+      autoinvoke: !frontmatter.disableModelInvocation,
+      path: join(skillDir, "SKILL.md"),
+      content: rewrite(body, { pluginRoot: packageRoot, skillDir }),
+    },
+    argumentHint: frontmatter.argumentHint,
   };
 }
 
@@ -233,14 +247,16 @@ const versionNote = "rflow needs OpenCode 2.1 or later.";
 /**
  * A slash command that prompts the session with the skill attached by id and
  * the typed text as the message, as Claude Code starts a user-invoked skill.
+ * OpenCode's command has no hint field and its slash menu cuts a description
+ * off at the popup edge, so the argument hint leads the description.
  * @param {PluginContext} ctx
- * @param {SkillInfo} skill
+ * @param {RflowSkill} rflowSkill
  * @returns {CommandInfo}
  */
-function skillCommand(ctx, skill) {
+function skillCommand(ctx, { info: skill, argumentHint }) {
   return {
     name: skill.id,
-    description: skill.description,
+    description: argumentHint === undefined ? skill.description : `${argumentHint} ${skill.description}`,
     /** @param {CommandInvocation} input */
     execute: ({ sessionID, prompt, delivery }) =>
       ctx.session.prompt({
@@ -264,7 +280,7 @@ export default {
       .flatMap((section) => childDirectories(join(packageRoot, section)))
       .map(readSkill);
     await ctx.skill.transform((editor) => {
-      for (const skill of skills) editor.add(skill);
+      for (const { info } of skills) editor.add(info);
     });
     if (typeof ctx.agent?.transform === "function") {
       const agents = markdownFiles(join(packageRoot, "agents")).map(readAgent);
@@ -286,7 +302,7 @@ export default {
     }
     await ctx.command.transform((editor) => {
       for (const skill of skills) {
-        if (!skill.autoinvoke) editor.add(skillCommand(ctx, skill));
+        if (!skill.info.autoinvoke) editor.add(skillCommand(ctx, skill));
       }
     });
   },
