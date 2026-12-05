@@ -251,3 +251,44 @@ test("every path a skill or agent names under the plugin root is in the packed p
     }
   }
 });
+
+// The Labels table of the tickets reference says each row of its Types and
+// Parents tables gives one `type:` label, so a type label that prose cites with
+// no row is one the reference never defines.
+test("every type label a skill, agent or reference cites is a row of the tickets reference's Types or Parents table", () => {
+  const tickets = references.find(({ id }) => id === "tickets.md").text;
+  const rows = (heading) => {
+    const section = new RegExp(`^# ${heading}\\n([\\s\\S]*?)(?=^# |$(?![\\s\\S]))`, "m").exec(tickets)?.[1] ?? "";
+    return [...(section.split(/^\| --- .*$/m)[1] ?? "").matchAll(/^\| (\w+) \|/gm)].map(([, row]) => row.toLowerCase());
+  };
+  const types = new Set([...rows("Types"), ...rows("Parents")]);
+  let cited = 0;
+
+  assert.ok(types.size > 0, "read no rows from the Types and Parents tables");
+  for (const { id, text } of [...skills, ...agents, ...references]) {
+    for (const [label, type] of text.matchAll(/\btype:([a-z]+)\b/g)) {
+      assert.ok(types.has(type), `${id} cites ${label}, which no row of the Types or Parents table gives`);
+      cited += 1;
+    }
+  }
+  assert.ok(cited > 0, "found no type labels cited");
+});
+
+// A skill names one of its templates, or a reference, by its bare file name, such
+// as `batch.md` or `tickets.md`, so a bare name that matches no file points the
+// reader at nothing. A capitalised name such as `CLAUDE.md` is a file of the repo
+// the skill runs in.
+test("every bare lowercase file name a skill cites is one of its own files or templates, or a reference", () => {
+  let cited = 0;
+
+  for (const { id, dir, text } of skills) {
+    for (const [, name] of text.matchAll(/`([a-z][\w-]*\.md)`/g)) {
+      assert.ok(
+        [dir, join(dir, "templates"), join(repoRoot, "references")].some((parent) => existsSync(join(parent, name))),
+        `${id} cites ${name}, which is not in its directory, its templates or references/`,
+      );
+      cited += 1;
+    }
+  }
+  assert.ok(cited > 0, "found no bare file names cited");
+});

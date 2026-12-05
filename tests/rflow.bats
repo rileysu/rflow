@@ -14,7 +14,8 @@ setup() {
   new_repo "$WS"
   cd "$MAIN"
   # Fake gh. Every call but a view is logged to gh-calls. `pr view` answers $GH_PR_JSON, or else
-  # HEAD as the head commit, and `issue view` $GH_ISSUE_JSON through --jq. `pr list` answers
+  # HEAD as the head commit, and `issue view <n>` $GH_ISSUE_<n> when it is set and $GH_ISSUE_JSON
+  # otherwise, through --jq. `pr list` answers
   # $GH_MERGED_PRS_JSON for --state merged and $GH_OPEN_PRS_JSON otherwise, and `pr create` prints
   # pull request 9's URL. `pr checks` takes its bucket from $GH_CHECKS, one word per call with the
   # last repeating: none (no checks reported), error (a failed call), or a bucket such as pending,
@@ -23,10 +24,11 @@ setup() {
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST
   # answers {}. A GET of a page of 100 sub_issues answers $GH_API_JSON, one JSON array per page, of
   # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
-  # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, and of issues/<n> its database id <n>00. `api
-  # user` answers the login "me". Once an `issue edit` is logged, `issue view` answers
-  # $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT is set,
-  # as gh 2.106 does beside its answer.
+  # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
+  # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
+  # login "me". `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
+  # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -48,7 +50,10 @@ case "$1 $2" in
     if stale; then head=previous; else head=$(git rev-parse HEAD); fi
     answer "${GH_PR_JSON:-"{\"headRefOid\":\"$head\"}"}" "$@"; exit ;;
   "issue view")
-    if grep -qs '^issue edit' "$BATS_TEST_TMPDIR/gh-calls"; then answer "${GH_EDITED_ISSUE_JSON:-$GH_ISSUE_JSON}" "$@"
+    own=
+    [[ $3 =~ ^[0-9]+$ ]] && own=GH_ISSUE_$3
+    if [ -n "$own" ] && [ -n "${!own:-}" ]; then answer "${!own}" "$@"
+    elif grep -qs '^issue edit' "$BATS_TEST_TMPDIR/gh-calls"; then answer "${GH_EDITED_ISSUE_JSON:-$GH_ISSUE_JSON}" "$@"
     else answer "$GH_ISSUE_JSON" "$@"; fi
     exit ;;
 esac
@@ -84,11 +89,15 @@ case "$1 $2" in
         n=${path%/dependencies/*} && blockers=GH_BLOCKERS_${n##*/}
         answer "${!blockers:-${GH_BLOCKERS_JSON:-[]}}" "$@" ;;
       GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
+      GET:*/parent)
+        [ -n "${GH_PARENT_JSON:-}" ] || { echo "gh: No parent issue found (HTTP 404)" >&2; exit 1; }
+        answer "$GH_PARENT_JSON" "$@" ;;
       GET:*/issues\?*per_page=100) answer "${GH_OPEN_ISSUES_JSON:-[]}" "$@" ;;
       GET:*/issues/*) answer "{\"id\":${path##*/}00}" "$@" ;;
       *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
     esac ;;
-  "issue edit" | "issue comment" | "issue close" | "label create") ;;
+  "issue edit") [ -z "${GH_EDIT_FAILS:-}" ] || exit 1 ;;
+  "issue comment" | "issue close" | "label create") ;;
   *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
 esac
 EOF
@@ -171,7 +180,7 @@ shippable() {
 @test "help lists every command and the branch types open takes" {
   run rflow help
   [ "$status" -eq 0 ]
-  for command in "open" "open pr" "status" "ship" "close" "merge" "graph" "claim" "resolve" "ticket" "labels" "hotspots" "model" "help"; do
+  for command in "open" "open pr" "status" "ship" "close" "merge" "graph" "claim" "release" "resolve" "ticket" "labels" "hotspots" "model" "help"; do
     has $'\n'"  $command "
   done
   has "feat|fix|docs|refactor|chore|prototype"
@@ -995,6 +1004,173 @@ issue close 12 --reason not planned" ]
   [ ! -e "$CALLS" ]
 }
 
+# batch_report <labels json>: issue 12 resolved with a note under parent 30 that carries the labels,
+# with batch.md as the parent's body and issue 30 open with no comments.
+batch_report() {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  echo "Closed with #12." >"$BATS_TEST_TMPDIR/batch.md"
+  export GH_PARENT_JSON="{\"number\":30,\"labels\":$1}" GH_ISSUE_30='{"number":30,"state":"OPEN","comments":[]}'
+}
+resolve_batch() { rflow resolve "$@" --parent-label type:batch --parent-body-file "$BATS_TEST_TMPDIR/batch.md" 12 "$BATS_TEST_TMPDIR/note.md"; }
+calls_without_jq() { sed 's/ --jq .*//' "$CALLS"; } # the calls, leaving out each jq filter's text
+
+@test "resolve --parent-label closes the parent with its body when the issue was its last open sub-issue, matching the label ignoring case" {
+  batch_report '[{"name":"Type:Batch"}]'
+  GH_API_JSON="[$(child 12 open 0 0),$(child 14 closed 0 0)]" # 12 still listed open just after its close
+  export GH_API_JSON
+  run resolve_batch --not-planned
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+parent_closed=yes" ]
+  [ "$(calls_without_jq)" = "api repos/{owner}/{repo}/issues/12/parent
+api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
+issue comment 12 --body-file $BATS_TEST_TMPDIR/note.md
+issue close 12 --reason not planned
+api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
+issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
+issue close 30 --reason completed" ]
+}
+
+@test "resolve --parent-label leaves the parent open while its other sub-issues are open" {
+  batch_report '[{"name":"report:bug"},{"name":"type:batch"}]'
+  GH_API_JSON="[$(child 12 open 0 0),$(child 13 closed 0 0)]
+[$(child 15 open 0 0)]"
+  export GH_API_JSON
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+parent_closed=no" ]
+  [ "$(calls_without_jq | tail -n 1)" = "api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100" ]
+  run ! grep -q '^issue [a-z]* 30 ' "$CALLS"
+}
+
+@test "resolve --parent-label counts a parent already closed as closed, posting nothing on it" {
+  batch_report '[{"name":"type:batch"}]'
+  GH_API_JSON="[$(child 12 closed 0 0)]"
+  export GH_API_JSON GH_ISSUE_30='{"number":30,"state":"CLOSED","comments":[]}'
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+parent_closed=yes" ]
+  [ "$(calls_without_jq | tail -n 1)" = "api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100" ]
+  run ! grep -q '^issue [a-z]* 30 ' "$CALLS"
+}
+
+@test "resolve --parent-label run again on an issue already closed skips its comment and close and still closes the parent" {
+  batch_report '[{"name":"type:batch"}]'
+  GH_API_JSON="[$(child 12 closed 0 0),$(child 13 closed 0 0)]"
+  export GH_API_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED","comments":[{"body":"Became #40."}]}'
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$output" = "parent=30
+parent_closed=yes" ]
+  [ "$(calls_without_jq)" = "api repos/{owner}/{repo}/issues/12/parent
+api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
+api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
+issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
+issue close 30 --reason completed" ]
+}
+
+@test "resolve --parent-label run again after a failed parent close posts no second parent comment" {
+  batch_report '[{"name":"type:batch"}]'
+  GH_API_JSON="[$(child 12 closed 0 0)]"
+  export GH_API_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}' \
+    GH_ISSUE_30='{"number":30,"state":"OPEN","comments":[{"body":"Closed with #12.\n"}]}'
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 30 --reason completed" ]
+  run ! grep -q '^issue comment' "$CALLS"
+}
+
+@test "resolve --parent-label prints nothing for an issue with no parent, which GitHub answers with HTTP 404" {
+  batch_report '[]'
+  unset GH_PARENT_JSON
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$output" = "" ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
+  run ! grep -q sub_issues "$CALLS"
+}
+
+@test "resolve --parent-label prints nothing and reads no sub-issues when the parent lacks the label" {
+  batch_report '[{"name":"type:map"}]'
+  GH_API_JSON="[$(child 13 open 0 0)]"
+  export GH_API_JSON
+  run resolve_batch
+  [ "$status" -eq 0 ]
+  [ "$output" = "" ]
+  [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
+  run ! grep -q sub_issues "$CALLS"
+}
+
+@test "resolve --parent-label fails before commenting when the parent read fails for a reason other than no parent" {
+  batch_report '[]'
+  export GH_PARENT_JSON='not json'
+  run resolve_batch
+  [ "$status" -eq 1 ]
+  run ! grep -q '^issue' "$CALLS"
+}
+
+@test "resolve --parent-label fails before commenting when the sub-issue read fails" {
+  batch_report '[{"name":"type:batch"}]'
+  export GH_API_JSON='not json'
+  run resolve_batch
+  [ "$status" -eq 1 ]
+  run ! grep -q '^issue' "$CALLS"
+}
+
+@test "resolve refuses a missing or empty parent body file, leaving the issue open with no comment" {
+  echo "Became #40." >"$BATS_TEST_TMPDIR/note.md"
+  : >"$BATS_TEST_TMPDIR/empty.md"
+  for file in "$BATS_TEST_TMPDIR/none.md" "$BATS_TEST_TMPDIR/empty.md"; do
+    run rflow resolve --parent-label type:batch --parent-body-file "$file" 12 "$BATS_TEST_TMPDIR/note.md"
+    [ "$status" -eq 1 ]
+  done
+  [ ! -e "$CALLS" ]
+}
+
+@test "release posts the file as a comment, then removes the gh user's assignment, and prints the issue" {
+  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
+  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "released=12" ]
+  [ "$(cat "$CALLS")" = "issue comment 12 --body-file $BATS_TEST_TMPDIR/wait.md
+issue edit 12 --remove-assignee @me" ]
+}
+
+@test "release run again after a failed unassignment posts no second comment" {
+  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
+  export GH_ISSUE_JSON='{"number":12,"state":"OPEN","comments":[{"body":"Waits on the API key."}]}'
+  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$CALLS")" = "issue edit 12 --remove-assignee @me" ]
+}
+
+@test "release refuses a missing or empty file, leaving the issue assigned with no comment" {
+  : >"$BATS_TEST_TMPDIR/empty.md"
+  for file in "$BATS_TEST_TMPDIR/none.md" "$BATS_TEST_TMPDIR/empty.md"; do
+    run rflow release 12 "$file"
+    [ "$status" -eq 1 ]
+  done
+  [ ! -e "$CALLS" ]
+}
+
+@test "release refuses a closed issue, posting no comment" {
+  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
+  export GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}'
+  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
+  [ "$status" -eq 1 ]
+  [ ! -e "$CALLS" ]
+}
+
+@test "release fails without printing released= when gh cannot unassign the issue" {
+  echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
+  export GH_EDIT_FAILS=1
+  run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
+  [ "$status" -eq 1 ]
+  lacks "released="
+}
+
 @test "labels creates only the named labels the repo lacks, once each whatever their case" {
   export GH_LABELS_JSON='[{"name":"Bug","color":"ff0000"},{"name":"wayfinder:map"},{"name":"question"}]'
   run rflow labels bug wayfinder:map wayfinder:task 'needs triage' 'Needs Triage'
@@ -1049,6 +1225,16 @@ label create -- needs triage" ]
   grep -qF "repos/o/other/issues?state=open&per_page=100" "$CALLS"
   grep -qF -- "--method POST repos/o/other/issues -f title=Add login" "$CALLS"
   grep -qF -- "--method POST repos/o/other/issues/21/labels -f labels[]=report:bug" "$CALLS"
+  run ! grep -qF "{owner}" "$CALLS"
+}
+
+@test "ticket --repo makes the issue a sub-issue of a parent in that repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF "repos/o/other/issues/22/sub_issues?per_page=100" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
   run ! grep -qF "{owner}" "$CALLS"
 }
 

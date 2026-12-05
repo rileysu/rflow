@@ -1,10 +1,14 @@
 ## Seen or wanted
 
-1. <one line per lead, saying what the reporter saw or wants in their own words>
+<what the reporter saw or wants, in their own words>
 
 ## Evidence
 
-1. <the evidence already at hand for the lead of the same number, being its commands, output and file references, and its severity and sources when the reporter gave them>
+<the evidence already at hand, being its commands, output, quoted moments and file and line, and its severity and sources when the reporter gave them>
+
+## Proposed fix
+
+<the one change the reporter or audit proposes, or "None">
 
 ## Found during
 
