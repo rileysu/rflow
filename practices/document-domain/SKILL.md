@@ -15,12 +15,14 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md` and `${CLAUDE_PLUGIN_ROOT
 
 ## Goal
 
-The glossary is sound when each concept has one term, used the same way in the docs, the code and the conversation, and every glossary definition matches the code.
+A term earns a glossary entry when it names a concept the project models and a newcomer could mix it up with its everyday use or with another term, as in Evans's ubiquitous language. A fact that the docs reference places in an issue gets no entry, and most sessions record nothing, because a reader takes every entry as lasting and a temporary one misleads them.
 
-Probe the boundaries between concepts with concrete scenarios until the user is precise about them. Put each conflict between the user's words, the docs and the code to the user as a question with your recommended answer, beside the session's other open questions rather than ahead of them. Add or update a glossary entry the moment its term is settled.
+The glossary is sound when each concept it holds has one term, used the same way in the docs, the code and the conversation, and every glossary definition matches the code.
+
+Probe the boundaries between concepts with concrete scenarios until the user is precise about them. Put each conflict between the user's words, the docs and the code to the user as a question with your recommended answer, beside the session's other open questions rather than ahead of them. Propose each candidate term to the user with the test it passes, and add or update its entry only once the user agrees.
 
 ## Glossary
 
-A term earns a place when the code or the team uses it with a meaning that a newcomer could not get from everyday use or could mix up with another term. It gets one canonical name, with its synonyms listed to avoid. A definition is one or two sentences that could stand in for the term, naming the broader kind of thing it is and the trait that sets it apart from related terms, as in "A Shipment is a set of Orders sent together to one address". A trait is a rule when a thing without it would still go by the term, and words like must, only, at most or once usually mark one.
+A term gets one canonical name, with its synonyms listed to avoid. A definition is one or two sentences that could stand in for the term, naming the broader kind of thing it is and the trait that sets it apart from related terms, as in "A Shipment is a set of Orders sent together to one address". A trait is a rule when a thing without it would still go by the term, and words like must, only, at most or once usually mark one.
 
 Follow `${CLAUDE_SKILL_DIR}/templates/glossary.md`.

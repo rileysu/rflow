@@ -8,7 +8,7 @@
 
 ## Decisions
 
-- <one decision per line, naming the ADR or glossary term that records it>
+- <one decision per line, naming the ADR or glossary term that records it only when one does>
 
 ## Test seams
 

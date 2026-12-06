@@ -55,7 +55,7 @@ Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` nam
 
 ## Docs worktree
 
-A HITL session that records glossary terms or ADRs calls the Skill tool with `rflow:start` before writing the first one, passing the type `docs` and the ticket title. Commit each glossary term and ADR as it is written, so a session cut short keeps its decisions. A session that opened a docs worktree calls the Skill tool with `rflow:finish` before recording or waiting, so the resolution or waiting comment can link the docs pull request and no worktree is left behind.
+A HITL session that records glossary terms or ADRs calls the Skill tool with `rflow:start` before writing the first one, passing the type `docs` and the ticket title. Commit any glossary term or ADR that passes its practice's bar, as it is written, so a session cut short keeps its decisions. A session that opened a docs worktree calls the Skill tool with `rflow:finish` before recording or waiting, so the resolution or waiting comment can link the docs pull request and no worktree is left behind.
 
 ## Record
 
