@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+
+- The `developer` and `researcher` agents run on the `standard` tier, so a repo's `models.json` maps them to its mid-tier model, while `reviewer` stays on `deep` and `integrator` on `fast`. Before, `developer` and `researcher` ran on `deep`, spending the deep tier's price on the scoped build and lookups they do most, where a mid-tier model does the work at half the price and the deep tier stays on the reviewer whose judgment decides what gets fixed.
+
 ## 1.6.1
 
 - `rflow:document-domain` and `rflow:document-decisions` state their bar before any step that writes, record a glossary term only when it names a concept the project models that a newcomer could mix up with its everyday use or another term, and record an ADR only for a decision that is hard to reverse, came from a real trade-off and would surprise a future reader. Each proposes a candidate to you with the test it passes and writes it only once you agree. The docs reference gives the facts about one piece of work to its issue until the work ships. `/rflow:plan`, `/rflow:wayfinder`, `/rflow:investigate` and `rflow:resolve-ticket` commit only a glossary term or ADR that passes its practice's bar, and a spec's Decisions line names an ADR or glossary term only when one records the decision. Before, each practice wrote an entry the moment its term or decision settled, the flows said to commit each glossary term and ADR as if some always existed, and the spec template asked every decision to name its record, so a session planning a scaffold proposed a glossary term and an ADR for what the scaffold holds.
