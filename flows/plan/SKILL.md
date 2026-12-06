@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan work already decided in a docs worktree by grilling how to build it, recording glossary terms and ADRs, then publish it as a spec with tickets or as one ticket, or publish nothing when it needs no work, and finish.
+description: Plan work already decided in a docs worktree by grilling how to build it, recording any lasting glossary terms and ADRs, then publish it as a spec with tickets or as one ticket, or publish nothing when it needs no work, and finish.
 argument-hint: <what to build | file path | issue | batch number>
 disable-model-invocation: true
 ---
@@ -31,7 +31,7 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 1. Call the Skill tool with `rflow:start`, passing the type `docs` and a short topic title.
 
-2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit each glossary term and ADR as it is written, so a session cut short still keeps its decisions. Plan builds toward an outcome the user has already settled, so when the grill shows the outcome itself is still undecided, tell the user the topic has no settled outcome for plan to build toward, call the Skill tool with `rflow:finish`, then, when the topic is a Report, call the Skill tool with `rflow:resolve-ticket` to leave it waiting on that decision, and stop. Done when the user confirms a shared understanding, or the outcome is undecided, `rflow:finish` has reported, and a Report topic is left waiting.
+2. Call the Skill tool three times, for `rflow:grilling`, `rflow:document-domain` and `rflow:document-decisions`, and grill the topic. Commit any glossary term or ADR that passes its practice's bar, as it is written, so a session cut short still keeps its decisions. Plan builds toward an outcome the user has already settled, so when the grill shows the outcome itself is still undecided, tell the user the topic has no settled outcome for plan to build toward, call the Skill tool with `rflow:finish`, then, when the topic is a Report, call the Skill tool with `rflow:resolve-ticket` to leave it waiting on that decision, and stop. Done when the user confirms a shared understanding, or the outcome is undecided, `rflow:finish` has reported, and a Report topic is left waiting.
 
 3. Shape the work as a spec when it needs more than one fresh context, and as one ticket otherwise. Tickets in a spec are tracer bullets, or expand-contract steps for a wide refactor, and test seams sit as high and as few as possible. Manual work that only the user can do, before the code or after the merge, becomes a HITL Task linked by a blocking edge as the Parents section of tickets.md describes, since a spec holds no human work. Done when the user approves the shape, tickets, Tasks and seams, or agrees that the topic needs no work.
 
