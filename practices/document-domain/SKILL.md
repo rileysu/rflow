@@ -3,7 +3,7 @@ name: document-domain
 description: Document what the project's terms mean in docs/glossary.md. Use when discussing codebase terminology, or when writing or editing docs/glossary.md.
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/domain-modeling/SKILL.md and GLOSSARY-FORMAT.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow narrows the skill to the glossary in docs/glossary.md, moves ADRs to document-decisions, replaces GLOSSARY-FORMAT.md with a template, and leaves out agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/domain-modeling/SKILL.md and GLOSSARY-FORMAT.md at 24fe0ef (v1.3.1). MIT License, Copyright (c) 2026 Matt Pocock. rflow narrows the skill to the glossary in docs/glossary.md, moves ADRs to document-decisions, replaces GLOSSARY-FORMAT.md with a template, leaves out agents/openai.yaml, and adds a term only when it passes the glossary bar and the user agrees to it. -->
 
 # Document Domain
 
