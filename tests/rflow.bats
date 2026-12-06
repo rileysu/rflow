@@ -1309,12 +1309,13 @@ label create -- needs triage" ]
   [ "$output" = $'b\ninit.txt\nrenamed' ]
 }
 
-# models_json: a models.json at the main checkout's root, naming a model per harness for the fast
-# and deep tiers that the integrator and developer agents name.
+# models_json: a models.json at the main checkout's root, naming a model per harness for the fast,
+# standard and deep tiers that the integrator, developer and reviewer agents name.
 models_json() {
   cat >"$MAIN/models.json" <<'JSON'
 { "tiers": {
   "fast": { "claude": "haiku", "opencode": "provider/fast-model" },
+  "standard": { "claude": "sonnet", "opencode": "provider/standard-model" },
   "deep": { "claude": "opus", "opencode": "provider/deep-model" } } }
 JSON
 }
@@ -1324,11 +1325,15 @@ JSON
   mkdir sub && cd sub
   run rflow model developer claude
   [ "$status" -eq 0 ]
+  [ "$output" = sonnet ]
+  run rflow model researcher claude
+  [ "$output" = sonnet ]
+  run rflow model reviewer claude
   [ "$output" = opus ]
   run rflow model integrator claude
   [ "$output" = haiku ]
   run rflow model developer opencode
-  [ "$output" = provider/deep-model ]
+  [ "$output" = provider/standard-model ]
   run rflow model integrator opencode
   [ "$output" = provider/fast-model ]
 }
