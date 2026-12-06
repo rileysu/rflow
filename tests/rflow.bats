@@ -1310,7 +1310,7 @@ label create -- needs triage" ]
 }
 
 # models_json: a models.json at the main checkout's root, naming a model per harness for the fast,
-# standard and deep tiers that the integrator, developer and reviewer agents name.
+# standard and deep tiers, so each agent's tier resolves to that tier's model.
 models_json() {
   cat >"$MAIN/models.json" <<'JSON'
 { "tiers": {
