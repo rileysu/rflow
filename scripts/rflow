@@ -483,7 +483,7 @@ issues() {
   case $# in
     0) ;;
     2) [ "$1" = --repo ] || usage issues
-       [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo takes owner/name, not '$2'"
+       repo_name issues "$2"
        repo=$2 ;;
     *) usage issues ;;
   esac
@@ -659,6 +659,11 @@ issue_number() {
   [[ $2 =~ ^[0-9]+$ ]] || die "$1 takes an issue number, not '$2'"
 }
 
+# <command> <value>: fails unless the value is a repository as owner/name, naming the command.
+repo_name() {
+  [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "$1 --repo takes owner/name, not '$2'"
+}
+
 # [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>:
 # reuses the open issue with the same title, so a run again after a failure opens no second issue
 # and adds only the parent link and blockers still missing. jq matches the title, which reaches it
@@ -672,7 +677,7 @@ ticket() {
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage ticket
     case $1 in
-      --repo) [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo takes owner/name, not '$2'"; repo=$2 other=1 ;;
+      --repo) repo_name ticket "$2"; repo=$2 other=1 ;;
       --parent) issue_number ticket "$2"; parent=$2 ;;
       --blocked-by) issue_number ticket "$2"; blockers+=("$2") ;;
       --label) labels+=(-f "labels[]=$2"); names+=("$2") ;;
