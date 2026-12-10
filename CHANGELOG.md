@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- `/rflow:audit` reads the files a git ref or range changed, where a single ref covers the files changed between it and `HEAD` and `A..B` those changed between `A` and `B`, and its Batch names the scope you gave as well as the commit it read the files at. A new `rflow issues [--repo <owner/name>]` prints the number and title of every open issue and every issue closed as not planned across every page of the listing, and `/rflow:audit` and `/rflow:retro` match their findings against its output. Before, an audit given a ref dropped the ref, and both flows checked known findings through plain `gh issue list`, which shows 30 issues and no issue closed as not planned, so a repo with more than 30 issues or a matching issue closed as not planned got a duplicate Report.
+
 ## 1.6.2
 
 - The `developer` and `researcher` agents run on the `standard` tier, so a repo's `models.json` maps them to its mid-tier model, while `reviewer` stays on `deep` and `integrator` on `fast`. Before, `developer` and `researcher` ran on `deep`, spending the deep tier's price on the scoped build and lookups they do most, where a mid-tier model does the work at half the price and the deep tier stays on the reviewer whose judgment decides what gets fixed.
