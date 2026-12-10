@@ -1217,6 +1217,23 @@ label create -- needs triage" ]
   grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
 }
 
+@test "issues prints the number and title of each open and not planned issue over every page, leaving out pull requests and completed issues" {
+  export GH_OPEN_ISSUES_JSON='[{"number":3,"title":"Open one","state":"open"},{"number":4,"title":"A pull request","state":"open","pull_request":{}}]
+[{"number":2,"title":"Declined idea","state":"closed","state_reason":"not_planned"},{"number":1,"title":"Done thing","state":"closed","state_reason":"completed"}]'
+  run rflow issues
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '3\tOpen one\n2\tDeclined idea')" ]
+  grep -qF -- "--paginate repos/{owner}/{repo}/issues?state=all&per_page=100" "$CALLS"
+}
+
+@test "issues --repo lists that repository's issues" {
+  export GH_OPEN_ISSUES_JSON='[{"number":3,"title":"Open one","state":"open"}]'
+  run rflow issues --repo o/other
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '3\tOpen one')" ]
+  grep -qF -- "--paginate repos/o/other/issues?state=all&per_page=100" "$CALLS"
+}
+
 @test "ticket --repo opens and labels the issue in that repository" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
   run rflow ticket --repo o/other --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
