@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-A git ref covers the files changed since it, and a range `A..B` the files changed between `A` and `B`. The reviewer reads the files in the current checkout, so the audit records the scope as given and the checkout's commit, noting uncommitted changes to any of the files.
+A git ref covers the files changed on `HEAD`'s side since the two diverged, along with uncommitted and untracked files, and a range `A..B` the files changed between `A` and `B`. The reviewer reads the files in the current checkout, so the audit records the scope as given and the checkout's commit, noting uncommitted changes to any of the files.
 
 ## Questions
 
