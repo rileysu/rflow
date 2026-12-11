@@ -475,11 +475,12 @@ gh_list() {
   gh api --paginate "$1" --jq "$2" || die "could not list $1; check gh auth status, then run this again"
 }
 
-# [--repo <owner/name>]: every issue a known finding can match, over every page. The listing takes
-# state=all because the default state omits issues closed as not planned, and the REST listing
-# holds pull requests too.
+# [--repo <owner/name>]: every issue a known finding can match. `gh issue list` reads issues only,
+# with no pull requests, and pages until --limit, which is far above any repo's issue count. It
+# takes --state all because no state lists open issues and those closed as not planned alone, and
+# the search API that could filter them stops at 1000 results.
 issues() {
-  local repo='{owner}/{repo}'
+  local repo=""
   case $# in
     0) ;;
     2) [ "$1" = --repo ] || usage issues
@@ -487,9 +488,9 @@ issues() {
        repo=$2 ;;
     *) usage issues ;;
   esac
-  gh_list "repos/$repo/issues?state=all&per_page=100" '.[] |
-    select(.pull_request == null and (.state == "open" or .state_reason == "not_planned")) |
-    "\(.number)\t\(.title)"'
+  gh issue list ${repo:+--repo "$repo"} --state all --limit 100000 --json number,title,state,stateReason \
+    --jq '.[] | select(.state == "OPEN" or .stateReason == "NOT_PLANNED") | "\(.number)\t\(.title)"' ||
+    die "could not list issues; check gh auth status, then run this again"
 }
 
 # <parent>: one call lists the sub-issues, and one more per open sub-issue that GitHub counts as

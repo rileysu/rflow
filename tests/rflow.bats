@@ -26,7 +26,7 @@ setup() {
   # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
   # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
   # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
-  # login "me". `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # login "me". `issue list` answers $GH_ISSUES_JSON through --jq. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
   # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
   # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -96,6 +96,7 @@ case "$1 $2" in
       GET:*/issues/*) answer "{\"id\":${path##*/}00}" "$@" ;;
       *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
     esac ;;
+  "issue list") answer "${GH_ISSUES_JSON:-[]}" "$@" ;;
   "issue edit") [ -z "${GH_EDIT_FAILS:-}" ] || exit 1 ;;
   "issue comment" | "issue close" | "label create") ;;
   *) echo "gh stub: unhandled $*" >&2; exit 1 ;;
@@ -1217,21 +1218,20 @@ label create -- needs triage" ]
   grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
 }
 
-@test "issues prints the number and title of each open and not planned issue over every page, leaving out pull requests and completed issues" {
-  export GH_OPEN_ISSUES_JSON='[{"number":3,"title":"Open one","state":"open"},{"number":4,"title":"A pull request","state":"open","pull_request":{}}]
-[{"number":2,"title":"Declined idea","state":"closed","state_reason":"not_planned"},{"number":1,"title":"Done thing","state":"closed","state_reason":"completed"}]'
+@test "issues prints the number and title of each open and not planned issue from every state, leaving out completed issues" {
+  export GH_ISSUES_JSON='[{"number":3,"title":"Open one","state":"OPEN","stateReason":""},{"number":2,"title":"Declined idea","state":"CLOSED","stateReason":"NOT_PLANNED"},{"number":1,"title":"Done thing","state":"CLOSED","stateReason":"COMPLETED"}]'
   run rflow issues
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf '3\tOpen one\n2\tDeclined idea')" ]
-  grep -qF -- "--paginate repos/{owner}/{repo}/issues?state=all&per_page=100" "$CALLS"
+  grep -qF -- "issue list --state all --limit 100000" "$CALLS"
 }
 
 @test "issues --repo lists that repository's issues" {
-  export GH_OPEN_ISSUES_JSON='[{"number":3,"title":"Open one","state":"open"}]'
+  export GH_ISSUES_JSON='[{"number":3,"title":"Open one","state":"OPEN","stateReason":""}]'
   run rflow issues --repo o/other
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf '3\tOpen one')" ]
-  grep -qF -- "--paginate repos/o/other/issues?state=all&per_page=100" "$CALLS"
+  grep -qF -- "issue list --repo o/other --state all" "$CALLS"
 }
 
 @test "ticket --repo opens and labels the issue in that repository" {
