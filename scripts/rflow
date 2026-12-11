@@ -10,7 +10,7 @@
 #   which reads models.json and the plugin's agents/ (ADR 0006).
 # - Running it again after a crash or a fix reaches the same end state.
 # - Values the caller reuses go to stdout as key=value lines, and a list command (graph,
-#   issues, hotspots) prints one row per item after any key=value lines, while `model` prints its one value
+#   hotspots) prints one row per item after any key=value lines, while `model` prints its one value
 #   bare for the caller to pass on as is. Progress and errors go to stderr, and an error
 #   names what to do next.
 # - It refuses where work would be lost, and has no flag that forces it.
@@ -42,7 +42,6 @@ rflow <command>, where values print to stdout as key=value lines, except model's
   claim <issue>  Assigns the issue to the gh user unless another login holds it, which it refuses. Prints claimed=<number>.
   release <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then removes the gh user from its assignees. Prints released=<number>.
   resolve [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it. With --parent-label, when the issue's parent carries <label>, reads the parent's open sub-issues after the close and, when none is open, posts the parent body file as a comment on the parent and closes it, then prints parent=<number> and parent_closed=<yes|no>, where a parent already closed counts as yes. It prints neither when the issue has no parent or its parent lacks the label. An issue already closed is refused, unless --parent-label is given, when only the parent is checked.
-  issues [--repo <owner/name>]  Prints <number> and <title>, tab separated, per open issue and per issue closed as not planned, across every page, leaving out pull requests and issues closed as completed. --repo lists that repository.
   ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
@@ -475,24 +474,6 @@ gh_list() {
   gh api --paginate "$1" --jq "$2" || die "could not list $1; check gh auth status, then run this again"
 }
 
-# [--repo <owner/name>]: every issue a known finding can match. `gh issue list` reads issues only,
-# with no pull requests, and pages until --limit, which is far above any repo's issue count. It
-# takes --state all because no state lists open issues and those closed as not planned alone, and
-# the search API that could filter them stops at 1000 results.
-issues() {
-  local repo=""
-  case $# in
-    0) ;;
-    2) [ "$1" = --repo ] || usage issues
-       repo_name issues "$2"
-       repo=$2 ;;
-    *) usage issues ;;
-  esac
-  gh issue list ${repo:+--repo "$repo"} --state all --limit 100000 --json number,title,state,stateReason \
-    --jq '.[] | select(.state == "OPEN" or .stateReason == "NOT_PLANNED") | "\(.number)\t\(.title)"' ||
-    die "could not list issues; check gh auth status, then run this again"
-}
-
 # <parent>: one call lists the sub-issues, and one more per open sub-issue that GitHub counts as
 # blocked lists its blockers. Every read finishes before anything prints, so a failed call never
 # prints open=0.
@@ -660,11 +641,6 @@ issue_number() {
   [[ $2 =~ ^[0-9]+$ ]] || die "$1 takes an issue number, not '$2'"
 }
 
-# <command> <value>: fails unless the value is a repository as owner/name, naming the command.
-repo_name() {
-  [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "$1 --repo takes owner/name, not '$2'"
-}
-
 # [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>:
 # reuses the open issue with the same title, so a run again after a failure opens no second issue
 # and adds only the parent link and blockers still missing. jq matches the title, which reaches it
@@ -678,7 +654,7 @@ ticket() {
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage ticket
     case $1 in
-      --repo) repo_name ticket "$2"; repo=$2 other=1 ;;
+      --repo) [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo takes owner/name, not '$2'"; repo=$2 other=1 ;;
       --parent) issue_number ticket "$2"; parent=$2 ;;
       --blocked-by) issue_number ticket "$2"; blockers+=("$2") ;;
       --label) labels+=(-f "labels[]=$2"); names+=("$2") ;;
@@ -791,7 +767,6 @@ case "$cmd ${1:-}" in
   "claim "*) [ $# -eq 1 ] || usage claim; claim "$1" ;;
   "release "*) [ $# -eq 2 ] || usage release; release "$1" "$2" ;;
   "resolve "*) resolve_issue "$@" ;;
-  "issues "*) issues "$@" ;;
   "ticket "*) ticket "$@" ;;
   "labels "*) [ $# -ge 1 ] || usage labels; ensure_labels "$@" ;;
   "hotspots "*) [ $# -le 2 ] || usage hotspots; hotspots "${1:-100}" "${2:-20}" ;;

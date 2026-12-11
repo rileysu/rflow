@@ -29,7 +29,7 @@ The audit asks the Bug, Design and Doc drift review questions, one per category,
 
 ## Known findings
 
-The audit files no finding the tracker already holds, being a known finding as the Reports section of `tickets.md` defines it, matched against the output of `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" issues` for the current repo. The pick list still shows such a finding, marked with that issue's number, so the user sees the audit found it.
+The audit files no finding the tracker already holds, being a known finding as the Reports section of `tickets.md` defines it, matched in the current repo. The pick list still shows such a finding, marked with that issue's number, so the user sees the audit found it.
 
 ## Reports
 

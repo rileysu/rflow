@@ -58,7 +58,7 @@ A report goes to the repo that owns the fix, so one about rflow's own flows, pra
 
 An audit or retro publishes its picks as Reports, and counts the Reports it publishes under each report label in each repo after dropping known findings and merging picks that share a Report. For each label and repo with more than one Report, it publishes one Batch in that repo, then each of those Reports with the Batch as its parent. A label and repo with only one Report get that Report with no parent, since a Batch of one adds an issue with nothing to group.
 
-A known finding is one that matches, by concept beyond its wording, an issue that `rflow issues` lists for the repo that owns the finding's fix. A Report under a Batch counts as an issue like any other.
+A known finding is one that matches, by concept beyond its wording, an open issue or an issue closed as not planned, in the repo that owns the finding's fix. A Report under a Batch counts as an issue like any other.
 
 Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates.
 

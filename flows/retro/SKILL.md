@@ -41,7 +41,7 @@ A candidate claims broken behaviour when a tool, script or check in the environm
 
 1. Read the session for candidates in every category. Done when each candidate has its category, quoted moment, fix, owning repo and whether it claims broken behaviour.
 
-2. Match each candidate against the known findings of its owning repo, as the Reports section of `tickets.md` defines them, in the output of `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" issues --repo '<owner/name>'` for that repo. Done when each candidate has its matching issue number or none.
+2. Match each candidate against the known findings of its owning repo, as the Reports section of `tickets.md` defines them. Done when each candidate has its matching issue number or none.
 
 3. Show the pick list in chat, numbered by category in the order of the table and in severity order within one, where severity is what the struggle cost the session, a wrong result over lost turns over lost tokens. Each line gives the title, the quoted moment in one line, the fix and where it lands, the owning repo, bug or request, and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none, report that the retro published nothing and stop.
 

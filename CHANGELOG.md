@@ -2,7 +2,7 @@
 
 ## 1.6.3
 
-- `/rflow:audit` reads the files a git ref or range changed, where a single ref covers the files changed between it and `HEAD` and `A..B` those changed between `A` and `B`, and its Batch names the scope you gave as well as the commit it read the files at. A new `rflow issues [--repo <owner/name>]` prints the number and title of every open issue and every issue closed as not planned across every page of the listing, and `/rflow:audit` and `/rflow:retro` match their findings against its output. Before, an audit given a ref dropped the ref, and both flows checked known findings through plain `gh issue list`, which shows 30 issues and no issue closed as not planned, so a repo with more than 30 issues or a matching issue closed as not planned got a duplicate Report.
+- `/rflow:audit` reads the files a git ref or range changed, where a single ref covers the files changed between it and `HEAD` and `A..B` those changed between `A` and `B`, and its Batch names the scope you gave as well as the commit it read the files at. `/rflow:audit` and `/rflow:retro` look for known findings by searching each finding's topic across every issue state, so they read only the issues that match. Before, an audit given a ref dropped the ref, and both flows checked known findings through plain `gh issue list`, which shows the 30 newest open issues and no issue closed as not planned, so a repo with more than 30 issues or a matching issue closed as not planned got a duplicate Report.
 
 ## 1.6.2
 
