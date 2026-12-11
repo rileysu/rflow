@@ -10,6 +10,8 @@ Flows reach worktrees and GitHub through two commands. `rflow` is this plugin's 
 
 `gh` makes every GitHub call that `rflow help` does not list, such as reading an issue or editing its body, one call per operation.
 
+A look for issues on a topic searches for them rather than listing them, since a listing shows only the 30 newest open issues and fills the context with unrelated ones. The search passes `--state all` and narrows the state by search qualifiers, because a search keeps the open-only default otherwise. A search keeps only the issues that hold every word, so a search by concept tries a few short phrasings.
+
 # Arguments
 
 The shell expands an argument before either command sees it, and an issue title can carry `'` or `$(...)`. So text from a ticket, issue or user reaches a command in single quotes, cut down to letters, digits and spaces, and an issue number reaches it cut down to digits. A path or git ref also keeps `./-_`, starts with a letter, digit, `.` or `_`, and follows `--` where git takes one.
