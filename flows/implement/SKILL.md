@@ -23,7 +23,7 @@ A fix pass gives the round's blocking and fixable findings to one subagent worki
 
 ## Process
 
-1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. When Routing in `tickets.md` sends the issue to another command, name that command and stop. Done when the issue is one that Routing sends to `/rflow:implement`.
+1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. Unless Routing in `tickets.md` sends the issue to `/rflow:implement`, name what Routing gives it and stop. Done when the issue is one that Routing sends to `/rflow:implement`.
 
 2. Call the Skill tool with `rflow:start`, passing the issue's kind cut down to letters as the type and the issue title.
 
