@@ -80,7 +80,7 @@ Each issue rflow works carries GitHub's native issue status, which both coordina
 - An issue the user names directly is taken in any open status, since naming it is the user's choice.
 - `rflow claim` refuses an issue anyone holds, the user's own login included. A flow that meets a held issue tells the user who holds it, and runs `rflow claim --take` only when the user says so in that session. With no user present it skips the issue.
 - `/rflow:implement` claims the spec or lone Implementation ticket it ships, and a spec's tickets carry no claim of their own.
-- A map carries no claim, since it stays open across many sessions and each session claims the tickets it works.
+- A map or Batch carries no claim, since it stays open across many sessions and each session claims the ticket or Report it works.
 - A finding or ticket that waits on something only the human can provide is left open and unclaimed in Backlog, with a comment naming what it waits on, and `rflow release` posts that comment, unassigns the gh user and sets Backlog. No flow takes it until the human moves it back to Todo.
 - A flow that finds open Reports of a Batch or open tickets of a map but none free to take names those that wait, are held or are blocked, and stops.
 
