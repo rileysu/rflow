@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as Reports under one Batch per report label, or as a lone Report when a label has one Report.
+description: Sweep a scope of the repo for bugs, deepening opportunities and doc drift, then publish the findings the user picks as Reports.
 argument-hint: "[path, area or git ref]"
 disable-model-invocation: true
 ---
@@ -31,7 +31,7 @@ The audit files no finding the tracker already holds, being a known finding as t
 
 ## Reports
 
-The audit publishes the picks in the current repo by the rule in the Reports section of `tickets.md`. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
+The audit publishes the picks in the current repo. A pick claims broken behaviour when Bug is among the questions that raised it, and any other pick does not.
 
 ## Process
 
@@ -43,6 +43,6 @@ The audit publishes the picks in the current repo by the rule in the Reports sec
 
 4. Show the pick list in chat, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known findings, report that the audit published nothing and stop.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish the picks as the Reports section of `tickets.md` describes. Done when each Batch and Report has printed its issue number.
+5. Call the Skill tool with `rflow:write-tickets` to publish the picks, passing the audit, the repo, the scope and the commit as their source. Done when each issue has printed its issue number.
 
-6. Report each published issue's number and title, and the command for each published Report, being `/rflow:investigate <report>` for `report:bug` and `/rflow:plan <report>` for `report:request`. Tell the user to run each command in a fresh session. Done when every published Report is listed with its command and the user has been told to run each in a fresh session.
+6. Report each published issue's number and title, and the command that Routing in `tickets.md` names for it. Tell the user to run each command in a fresh session. Done when every published issue is listed with its command and the user has been told to run each in a fresh session.

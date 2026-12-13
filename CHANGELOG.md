@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- A Batch groups the Reports one run of a flow or skill filed together in one repo, bug and request mixed, and carries no report label. Ticket publishing makes it whenever it publishes more than one Report in one repo at once, and its Found during section names the flow or skill. `/rflow:investigate` and `/rflow:plan` given a Batch take the first open Report of their label with no assignee and no open blocker without asking, and name the command for the Batch's next Report after resolving one. `references/tickets.md` gains a Routing table, and every flow given an issue it does not take names the command from it and stops before claiming anything or opening a worktree. Before, an audit or retro made one Batch per report label, a flow asked you to pick a Report, and each flow listed its own wrong inputs.
+
 ## 1.6.3
 
 - `/rflow:audit` reads the files a git ref or range changed, where a single ref covers the files changed on `HEAD`'s side since the two diverged along with uncommitted and untracked files, and `A..B` those changed between `A` and `B`, and its Batch names the scope you gave as well as the commit it read the files at. `/rflow:audit` and `/rflow:retro` look for known findings by searching each finding's topic across every issue state, so they read only the issues that match. Before, an audit given a ref dropped the ref, and both flows checked known findings through plain `gh issue list`, which shows the 30 newest open issues and no issue closed as not planned, so a repo with more than 30 issues or a matching issue closed as not planned got a duplicate Report.

@@ -1,13 +1,13 @@
 ---
 name: investigate
-description: Diagnose one bug Report, or one open Report of a Batch, in a docs worktree, then ship the docs and publish the fix as one ticket or a spec with tickets, and resolve the Report.
+description: Diagnose one bug Report, or the next open bug Report of a Batch, in a docs worktree, then ship the docs and publish the fix as one ticket or a spec with tickets, and resolve the Report.
 argument-hint: <bug report or batch number>
 disable-model-invocation: true
 ---
 
 # Investigate
 
-The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to pick a Report from it, and stop when it closes the Batch instead. Done when one bug Report is chosen, or the Batch is closed.
+The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to take a Report from it, passing the label `report:bug`, and stop when it closes the Batch or names another command instead. Given a Report that Routing in `tickets.md` sends elsewhere, name that command and stop before claiming it or opening a worktree. Done when one bug Report is claimed, or you have stopped with the Batch closed or a command named.
 
 ## Definitions
 
@@ -39,4 +39,4 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the finding needs no work and nothing is published.
 
-7. Call the Skill tool with `rflow:resolve-ticket` to resolve the bug Report. Done when `rflow:resolve-ticket` reports the Report resolved.
+7. Call the Skill tool with `rflow:resolve-ticket` to resolve the bug Report. Done when `rflow:resolve-ticket` reports the Report resolved, and you have relayed the command it names for the Batch's next Report, or that the Batch closed, telling the user to run the command in a fresh session.

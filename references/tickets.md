@@ -23,7 +23,7 @@ A ticket has a spec, a map or no parent, and a Report may have a Batch instead. 
 | --- | --- | --- |
 | Spec | AFK Implementation tickets | Every ticket merged into one integration branch, which ships as one pull request |
 | Map | Research, Prototype, Grilling and Task tickets | A resolution comment holding the answer to its destination and the next steps it leads to, once the user agrees it |
-| Batch | Reports that one audit or retro picked under one report label in one repo | A resolution comment once no Report under it is open |
+| Batch | Reports that one run of a flow or skill filed together in one repo, bug and request mixed | A resolution comment once no Report under it is open |
 
 An Implementation ticket with no parent ships as its own pull request.
 
@@ -31,7 +31,7 @@ A map decides and never builds, so it holds no Implementation ticket, and its ti
 
 A spec holds no human work, so that its tickets build without anyone present. Manual work that only the human can do, such as creating a secret the code reads or a step after the merge, is a HITL Task with no parent. It blocks the issue that ships the pull request when the code needs it first, and that issue blocks it when it follows the merge.
 
-A Batch holds no work of its own, only the Reports that name its findings. Its title names the flow, the report label, the scope and the date, eg `Audit bug findings in scripts on 4 December 2026`, where a retro's scope is the issue, pull request or branch its session worked on. The bug and request Batches of one run and the Batches of runs on different days then differ in title, since `rflow ticket` reuses an open issue with the same title.
+A Batch holds no work of its own, only the Reports that name its findings. It carries `type:batch` and no report label, since its Reports differ in label. Its title names the source, the scope and the date, eg `Audit findings in scripts on 4 December 2026`, where a retro's scope is the issue, pull request or branch its session worked on. The Batches of runs on different days then differ in title, since `rflow ticket` reuses an open issue with the same title.
 
 # Kinds
 
@@ -45,7 +45,7 @@ Labels carry the type, session, kind and report route on GitHub. Flows apply the
 | --- | --- |
 | `type:<type>`, one per row of the Types and Parents tables in lower case, eg `type:implementation` or `type:map` | Every ticket and parent |
 | `session:afk`, `session:hitl` | Every ticket, and no parent |
-| `report:bug`, `report:request` | Every Report and Batch |
+| `report:bug`, `report:request` | Every Report, and no Batch |
 | `kind:<branch type>`, one per branch type `rflow help` lists for `open` except `prototype`, eg `kind:feat` | Every issue that carries a kind |
 
 A flow treats an issue as a map only when it carries `type:map`, since specs published before the parent labels carry no `type:spec`. A flow treats an issue as a Batch only when it carries `type:batch`.
@@ -56,10 +56,25 @@ A Report is an unsubstantiated finding. It says what someone saw or wants, in th
 
 A report goes to the repo that owns the fix, so one about rflow's own flows, practices or script goes to the repo that the `repository` field of `package.json` names, at the plugin root that holds this `references/` folder.
 
-An audit or retro publishes its picks as Reports, and counts the Reports it publishes under each report label in each repo after dropping known findings and merging picks that share a Report. For each label and repo with more than one Report, it publishes one Batch in that repo, then each of those Reports with the Batch as its parent. A label and repo with only one Report get that Report with no parent, since a Batch of one adds an issue with nothing to group.
+Publishing more than one Report in one repo at once publishes one Batch in that repo first, then each of those Reports with the Batch as its parent. One Report in a repo gets no parent, since a Batch of one adds an issue with nothing to group. A run that files in several repos, such as a retro, gets one Batch per repo.
 
 A known finding is one that matches, by concept beyond its wording, an open issue or an issue closed as not planned, in the repo that owns the finding's fix. A Report under a Batch counts as an issue like any other.
 
 Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates.
 
-The human turns a Report into work by naming it to the flow its label routes to, `investigate` for `report:bug` and `plan` for `report:request`. The human can instead name a Batch, and that flow offers the Batch's open Reports with no assignee so the human picks one, since an assignee is another session's claim. A flow given a Batch with no open Reports resolves the Batch, which covers Reports closed by hand on GitHub. That flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.
+The human turns a Report into work by naming it to the flow its label routes to, as Routing shows. The human can instead name a Batch to that flow. The flow takes the first open Report of its label that has no assignee and no open blocker, since an assignee is another session's claim, and asks nothing. A Batch with no open Reports is resolved, which covers Reports closed by hand on GitHub. The flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.
+
+# Routing
+
+Each kind of issue is taken by one command, to run in a fresh session.
+
+| Issue | Command |
+| --- | --- |
+| A spec, or an Implementation ticket with no parent | `/rflow:implement <issue>` |
+| An Implementation ticket in a spec | `/rflow:implement <spec>` |
+| A map, or a ticket on a map | `/rflow:wayfinder <issue>` |
+| A `report:bug` Report | `/rflow:investigate <issue>` |
+| A `report:request` Report | `/rflow:plan <issue>` |
+| A Batch | The commands of its open Reports' labels, each naming the Batch |
+
+A flow given an issue it does not take names the command from this table and stops before claiming anything or opening a worktree.
