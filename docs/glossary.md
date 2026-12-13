@@ -33,7 +33,7 @@ An issue, labelled `type:batch`, that holds as sub-issues the Reports one run of
 _Avoid_: Audit parent, epic, tracking issue, dashboard
 
 **Claim**:
-The assignee a session sets on an issue before working it, so that every other session skips the issue until it closes or is released.
+The assignee on an issue, which a session sets before working it and which keeps every other session from selecting the issue.
 _Avoid_: Lock, reservation
 
 **Environment**:
@@ -123,7 +123,7 @@ A Research, Prototype, Grilling or Task ticket, holding one question to answer o
 _Avoid_: Story, implementation ticket
 
 **Frontier**:
-The decision tickets of a map that are open, in Todo and blocked by no open ticket.
+The decision tickets of a map that are free to take, as Lifecycle in `references/tickets.md` defines.
 _Avoid_: Backlog, queue, ready list
 
 **Fog**:

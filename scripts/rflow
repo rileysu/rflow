@@ -42,7 +42,7 @@ rflow <command>, where values print to stdout as key=value lines, except model's
   claim [--take] <issue>  Assigns the issue to the gh user and sets its status In progress, and refuses an issue anyone holds, the gh user included. --take replaces whoever holds the issue with the gh user. Prints claimed=<number>.
   release <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, removes the gh user from its assignees, then sets its status to Backlog. Prints released=<number>.
   resolve [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it. With --parent-label, when the issue's parent carries <label>, reads the parent's open sub-issues after the close and, when none is open, posts the parent body file as a comment on the parent and closes it, then prints parent=<number> and parent_closed=<yes|no>, where a parent already closed counts as yes. It prints neither when the issue has no parent or its parent lacks the label. An issue already closed is refused, unless --parent-label is given, when only the parent is checked.
-  ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then sets its status Todo when it is new or has none, and adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
+  ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, adds each label, the parent link and each blocker it lacks, then sets its status Todo when it is new, or is reused with no comment and in Backlog or no status. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label>, and a refused Todo status warns, rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
   hotspots [commits] [count]  Prints the files changed most in the last <commits> commits (100), most changed first, up to <count> files (20).
   model <agent> <harness>  Prints one line holding only the model that models.json at the git top level names for the tier of the plugin's agents/<agent>.md, such as opus, or nothing when the repo has no models.json or it lacks the tier or harness. <harness> is claude|opencode.
@@ -520,7 +520,7 @@ graph() {
 # --take replaces the holders instead. The status is set last, once the assignee read has settled
 # who holds the issue, since a status write is last-write-wins (ADR 0009).
 claim() {
-  local me holders others take="" edit
+  local me holders others take="" edit undo
   [ "${1:-}" != --take ] || { take=1; shift; }
   [ $# -eq 1 ] || usage claim
   issue_number claim "$1"
@@ -533,18 +533,20 @@ claim() {
 
   # Removing the gh user's own assignment would leave the issue unheld, so only the other holders go.
   others=$(tr , '\n' <<<"$holders" | grep -vxF -e "$me" | paste -sd , - || true)
+  case ",$holders," in *",$me,"*) undo=() ;; *) undo=(--remove-assignee @me) ;; esac
+  [ -z "$others" ] || undo+=(--add-assignee "$others")
   edit=(--add-assignee @me)
   [ -z "$others" ] || edit+=(--remove-assignee "$others")
   gh issue edit "$1" "${edit[@]}" >&2 || die "could not assign issue #$1; run rflow claim again"
   holders=$(assignees "$1")
-  [ "$holders" = "$me" ] || gh issue edit "$1" --remove-assignee @me >&2 || true
-  [ "$holders" = "$me" ] || die "issue #$1 is assigned to $holders, so another login holds it; leave it and pick another ticket"
 
-  # A failed status write unassigns the gh user, so the issue is as it was found and a run again is not refused.
-  (set_status "$1" "In progress") || {
-    gh issue edit "$1" --remove-assignee @me >&2 || true
+  # Losing to another login, or a failed status write, undoes the assignment and gives back any
+  # holders --take removed, so the issue is as it was found and a run again meets the same holders.
+  if [ "$holders" != "$me" ] || ! (set_status "$1" "In progress"); then
+    [ ${#undo[@]} -eq 0 ] || gh issue edit "$1" "${undo[@]}" >&2 || true
+    [ "$holders" = "$me" ] || die "issue #$1 is assigned to $holders, so another login holds it; leave it and pick another ticket"
     exit 1
-  }
+  fi
   echo "claimed=$1"
 }
 
@@ -558,7 +560,7 @@ issue_status() {
     die "could not read the status of issue #$1; check gh auth status, then run this again"
 }
 
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # the GraphQL variables are not shell expansions
 # <issue> <status name> [repo]: sets the issue's native status. Status ids are looked up by name in
 # the repository's planning statuses, never held here, and a repository without that status is an
 # error (ADR 0009). Setting the status an issue holds changes nothing, so a run again is safe.
@@ -566,7 +568,7 @@ set_status() {
   local repo=${3:-'{owner}/{repo}'} ids issue_id status_id
   ids=$(S=$2 gh api graphql -f query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){id} planningStatuses(first:20){nodes{id name}}}}' \
     -F owner="${repo%%/*}" -F name="${repo##*/}" -F n="$1" \
-    --jq '.data.repository | "\(.issue.id) \(first(.planningStatuses.nodes[] | select(.name == env.S) | .id) // "")"') ||
+    --jq '.data.repository | "\(.issue.id) \(first((.planningStatuses.nodes // [])[] | select(.name == env.S) | .id) // "")"') ||
     die "could not read the statuses of issue #$1; check gh auth status, then run this again"
   read -r issue_id status_id <<<"$ids"
   [ -n "${status_id:-}" ] || die "the repository has no status named '$2'; add it under the repository's issue statuses"
@@ -710,7 +712,7 @@ issue_number() {
 # may refuse labels to a user without triage access, or the Todo status to one who cannot set status,
 # and the issue it already opened is kept rather than lost behind a failure.
 ticket() {
-  local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() fresh="" current found number id children existing blocker blocker_id
+  local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() fresh="" todo current found number id comments children existing blocker blocker_id
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage ticket
     case $1 in
@@ -731,21 +733,10 @@ ticket() {
   [[ $title != *$'\t'* && $title != *$'\n'* ]] || die "the title holds a tab or newline, which an issue title cannot"
 
   found=$(T=$title gh_list "repos/$repo/issues?state=open&per_page=100" \
-    '.[] | select(.pull_request == null and .title == env.T) | "\(.number) \(.id)"')
+    '.[] | select(.pull_request == null and .title == env.T) | "\(.number) \(.id) \(.comments // 0)"')
   [ -n "$found" ] || fresh=1 found=$(gh api --method POST "repos/$repo/issues" -f "title=$title" -F "body=@$body" \
-    --jq '"\(.number) \(.id)"') || die "could not open the issue; check gh auth status, then run rflow ticket again"
-  read -r number id <<<"$found"
-  # A new issue starts in Todo. A reused one keeps the status it holds, since a session may have claimed it.
-  current=
-  [ -n "$fresh" ] || current=$(issue_status "$number" "$repo")
-  if [ -z "$current" ]; then
-    if [ -n "$other" ]; then
-      (set_status "$number" Todo "$repo") ||
-        echo "rflow: could not set issue #$number in $repo to Todo, so it waits in Backlog; ask one of its maintainers to move it to Todo" >&2
-    else
-      set_status "$number" Todo "$repo"
-    fi
-  fi
+    --jq '"\(.number) \(.id) 0"') || die "could not open the issue; check gh auth status, then run rflow ticket again"
+  read -r number id comments <<<"$found"
 
   if [ ${#labels[@]} -gt 0 ] && ! gh api --method POST "repos/$repo/issues/$number/labels" "${labels[@]}" >/dev/null; then
     [ -n "$other" ] || die "opened issue #$number, but could not label it; run rflow ticket again"
@@ -768,6 +759,22 @@ ticket() {
       gh api --method POST "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by" -F "issue_id=$blocker_id" >/dev/null ||
         die "opened issue #$number, but could not block it by #$blocker; run rflow ticket again"
     done
+  fi
+
+  # Todo comes last, so the issue reads free only once its parent and blockers are linked. GitHub
+  # opens an issue in Backlog, so a reused issue with no comment, in Backlog or with no status, is
+  # one whose Todo write failed. Any other reused issue keeps its status, since a session claimed it or
+  # `release` left its comment and Backlog.
+  todo=$fresh
+  if [ -z "$todo" ] && [ "$comments" -eq 0 ]; then
+    current=$(issue_status "$number" "$repo")
+    case $current in '' | Backlog) todo=1 ;; esac
+  fi
+  if [ -n "$todo" ]; then
+    (set_status "$number" Todo "$repo") || {
+      [ -n "$other" ] || exit 1
+      echo "rflow: could not set issue #$number in $repo to Todo, so it waits in Backlog; ask one of its maintainers to move it to Todo" >&2
+    }
   fi
 
   echo "issue=$number"

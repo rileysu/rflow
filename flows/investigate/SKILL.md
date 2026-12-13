@@ -15,7 +15,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Finding
 
-The finding is the chosen bug Report. Read it with `gh issue view '<number>' --json title,body,labels`.
+The finding is the chosen bug Report. Read it with `gh issue view '<number>' --json title,body,labels,comments`.
 
 ## Resolving
 
