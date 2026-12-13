@@ -29,7 +29,7 @@ A flow that reads the current session for moments where the agent struggled and 
 _Avoid_: Retrospective, postmortem, session review
 
 **Batch**:
-An issue, labelled `type:batch`, that holds as sub-issues the Reports one audit or retro picked under one report label in one repo.
+An issue, labelled `type:batch`, that holds as sub-issues the Reports one run of a flow or skill filed together in one repo.
 _Avoid_: Audit parent, epic, tracking issue, dashboard
 
 **Environment**:
