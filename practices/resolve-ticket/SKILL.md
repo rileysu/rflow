@@ -25,7 +25,7 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 
 ## Take from a Batch
 
-Given a Batch and the report label of the calling flow, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees and blockers. Take the first with that label, no assignee and no open blocker, without asking, and claim it as Claim describes. When another session wins the claim, take the next one. When open Reports remain but none has the label, name the command for the Batch from Routing in `tickets.md` and stop. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when a Report is claimed, the command is named, or the Batch is closed.
+Given a Batch and the report label of the calling flow, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees and blockers. Take a Report as the Reports section of `tickets.md` describes, and claim it as Claim describes. When another session wins the claim, take the next one. When open Reports remain but none with the label is free to take, name the command for the Batch from Routing in `tickets.md` and stop. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when a Report is claimed, the command is named, or the Batch is closed.
 
 ## Waiting
 
@@ -51,7 +51,7 @@ Done when `rflow release` prints `released=<number>`.
 
 ## Batch
 
-Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` naming the Batch's resolution comment, written first from `batch.md` in the templates, so that `rflow resolve` closes the Batch once no Report under it is open, even when another session closed the one before. Then read the Batch's open Reports with `graph` again and report the command from Routing in `tickets.md` for its next open Report, or that the Batch closed. Done when `rflow resolve` succeeds with both flags and the next command or the closing is reported.
+Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` naming the Batch's resolution comment, written first from `batch.md` in the templates, so that `rflow resolve` closes the Batch once no Report under it is open, even when another session closed the one before. Then read the Batch's open Reports with `graph` again and report the command that Routing in `tickets.md` gives the Batch, or that the Batch closed. Done when `rflow resolve` succeeds with both flags and the next command or the closing is reported.
 
 ## Docs worktree
 

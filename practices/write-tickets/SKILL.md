@@ -25,7 +25,7 @@ Every issue goes through one command, with its labels following the Labels secti
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" ticket [--repo '<owner/name>'] [--parent '<spec, map or Batch number>'] [--blocked-by '<issue number>']... --label '<label>'... --title '<title in letters, digits and spaces>' --body-file '<file>'
 ```
 
-It prints `issue=<number>`. `--repo '<owner/name>'` publishes to another repo, such as the one that owns a Report's fix, and then `--parent` names an issue in that repo. It prints `unlabelled=<label>` for each label that repo refused, which you report beside the number. When the run publishes more than one Report in one repo at once, it publishes that repo's Batch first, as the Reports section of `tickets.md` describes, and then each Report with the Batch as its parent. The caller passes the source that the Batch's Found during section names. A parent and each blocker need their numbers before the issues that point at them can be published. A run again after a failure reuses the open issue with the same title and adds only what is missing.
+It prints `issue=<number>`. `--repo '<owner/name>'` publishes to another repo, such as the one that owns a Report's fix, and then `--parent` names an issue in that repo. It prints `unlabelled=<label>` for each label that repo refused, which you report beside the number. Publish more than one Report in one repo under a Batch as the Reports section of `tickets.md` describes, writing the source the caller passes into its Found during section. A parent and each blocker need their numbers before the issues that point at them can be published. A run again after a failure reuses the open issue with the same title and adds only what is missing.
 
 ## Process
 
