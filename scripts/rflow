@@ -539,7 +539,11 @@ claim() {
   [ "$holders" = "$me" ] || gh issue edit "$1" --remove-assignee @me >&2 || true
   [ "$holders" = "$me" ] || die "issue #$1 is assigned to $holders, so another login holds it; leave it and pick another ticket"
 
-  set_status "$1" "In progress"
+  # A failed status write unassigns the gh user, so the issue is as it was found and a run again is not refused.
+  (set_status "$1" "In progress") || {
+    gh issue edit "$1" --remove-assignee @me >&2 || true
+    exit 1
+  }
   echo "claimed=$1"
 }
 

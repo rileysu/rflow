@@ -956,6 +956,13 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   lacks "claimed="
 }
 
+@test "claim unassigns the gh user when the status write fails, so a run again is not refused" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
+  run rflow claim 12
+  [ "$status" -eq 1 ]
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+}
+
 # A worktree on feat/x, entered, and a developer branch feat/y from it with one commit adding y.txt.
 mergeable() {
   WT=$(open_wt feat x)
