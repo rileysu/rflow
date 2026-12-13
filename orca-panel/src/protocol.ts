@@ -18,6 +18,8 @@ declare module 'orca' {
     stage: Stage
     detail: string
     url: string
+    /** Every blocker, open or closed, so the graph keeps its edges after a blocker closes. */
+    blockedBy: number[]
   }
 
   interface AgentView {

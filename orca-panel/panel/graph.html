@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --done: #1a7f37; --integrated: #0f766e; --in-pr: #0969da; --building: #b7791f;
+        --claimed: #7c3aed; --ready: #6e7781; --blocked: #cf222e; --dropped: #8c959f;
+      }
+      html.dark {
+        --done: #3fb950; --integrated: #2dd4bf; --in-pr: #58a6ff; --building: #f0b429;
+        --claimed: #a78bfa; --ready: #8b949e; --blocked: #f85149; --dropped: #6e7681;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 12px;
+        font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif);
+        color: var(--orca-foreground); background: var(--orca-background);
+      }
+      .muted { color: var(--orca-muted-foreground); }
+      .mono { font-family: var(--orca-font-mono, ui-monospace, monospace); }
+
+      form { display: flex; gap: 6px; margin-bottom: 14px; }
+      select, input, button {
+        font: inherit; color: inherit; background: var(--orca-input, var(--orca-card));
+        border: 1px solid var(--orca-border); border-radius: 6px; padding: 5px 8px; min-width: 0;
+      }
+      select { flex: 1; }
+      input { width: 64px; }
+      button { cursor: pointer; background: var(--orca-secondary); }
+
+      .eyebrow { font-size: 11px; letter-spacing: .04em; }
+      h1 { font-size: 15px; line-height: 1.3; margin: 2px 0 10px; font-weight: 600; }
+
+      .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 2px; background: var(--orca-muted); }
+      .bar span { display: block; height: 100%; }
+      .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 12px; }
+      .legend b { font-weight: 600; }
+      .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+      .branch {
+        display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 6px;
+        background: var(--orca-muted); margin-bottom: 14px; overflow: hidden; white-space: nowrap;
+      }
+      .branch .mono { overflow: hidden; text-overflow: ellipsis; }
+
+      #graph { position: relative; }
+      #graph svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+      .node {
+        position: absolute; display: flex; flex-direction: column; gap: 3px;
+        padding: 7px 9px 7px 11px; border-radius: 8px; cursor: pointer;
+        background: var(--orca-card); border: 1px solid var(--orca-border);
+        box-shadow: 0 1px 2px rgb(0 0 0 / .12); transition: border-color .15s, transform .15s;
+        overflow: hidden;
+      }
+      .node::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
+      .node:hover { border-color: var(--c); transform: translateY(-1px); }
+      .node .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+      .node .num { font-weight: 600; color: var(--orca-muted-foreground); }
+      .node .title {
+        font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      .node .detail { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .node.dropped { opacity: .55; }
+      .node.dropped .title { text-decoration: line-through; }
+      .pill {
+        font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+        color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+      }
+      .pulse { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c); margin-right: 4px;
+        animation: pulse 1.4s ease-in-out infinite; vertical-align: 1px; }
+      @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+
+      path.edge { fill: none; stroke-width: 1.5; }
+      path.edge.open { stroke: var(--orca-muted-foreground); stroke-dasharray: 4 4; opacity: .7; }
+      path.edge.flow { stroke-dasharray: 4 4; animation: flow 1s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -8; } }
+
+      .agents { margin-top: 16px; display: grid; gap: 4px; }
+      .agent { display: flex; justify-content: space-between; gap: 8px; }
+      .agent span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      footer { margin-top: 14px; font-size: 11px; }
+      .error { color: var(--blocked); white-space: pre-wrap; }
+      .empty { padding: 32px 8px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <form id="pick">
+      <select id="repo" aria-label="Repository"></select>
+      <input id="issue" aria-label="Issue" placeholder="#" inputmode="numeric" />
+      <button type="submit">Watch</button>
+    </form>
+    <div id="view"><div class="empty muted">Pick a repository and a spec issue.</div></div>
+
+    <script>
+      const STAGES = ['done', 'integrated', 'in-pr', 'building', 'claimed', 'ready', 'blocked', 'dropped']
+      const LABEL = { 'in-pr': 'in PR' }
+      const MET = new Set(['done', 'integrated', 'in-pr', 'dropped'])
+      const $ = (id) => document.getElementById(id)
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+      const color = (stage) => `var(--${stage})`
+      let state = { board: null, error: null }
+
+      // Layers by longest blocker chain, so every edge points down; rows ordered by parents' mean slot.
+      function layout(tickets, width) {
+        const byNum = new Map(tickets.map((t) => [t.number, t]))
+        const parents = (t) => t.blockedBy.filter((n) => byNum.has(n) && n !== t.number)
+        const depth = new Map()
+        const depthOf = (t, seen = new Set()) => {
+          if (depth.has(t.number)) return depth.get(t.number)
+          if (seen.has(t.number)) return 0
+          seen.add(t.number)
+          const d = Math.max(-1, ...parents(t).map((n) => depthOf(byNum.get(n), seen))) + 1
+          depth.set(t.number, d)
+          return d
+        }
+        tickets.forEach((t) => depthOf(t))
+        const layers = []
+        for (const t of tickets) (layers[depth.get(t.number)] ??= []).push(t)
+
+        const GAP = 10, MIN_W = 130, NODE_H = 74, ROW_GAP = 34
+        const cols = Math.max(1, Math.floor((width + GAP) / (MIN_W + GAP)))
+        const slot = new Map(), pos = new Map()
+        let y = 0, rowIndex = 0
+        for (const layer of layers.filter(Boolean)) {
+          const mean = (t) => {
+            const ps = parents(t).map((n) => slot.get(n)).filter((v) => v !== undefined)
+            return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : t.number / 1e6
+          }
+          layer.sort((a, b) => mean(a) - mean(b) || a.number - b.number)
+          for (let i = 0; i < layer.length; i += cols) {
+            const row = layer.slice(i, i + cols)
+            const w = Math.min(280, (width - GAP * (row.length - 1)) / row.length)
+            const x0 = (width - (w * row.length + GAP * (row.length - 1))) / 2
+            row.forEach((t, j) => {
+              const x = x0 + j * (w + GAP)
+              pos.set(t.number, { x, y, w, h: NODE_H, row: rowIndex })
+              slot.set(t.number, (x + w / 2) / width)
+            })
+            y += NODE_H + ROW_GAP
+            rowIndex++
+          }
+        }
+        const edges = tickets.flatMap((t) => parents(t).map((p) => ({ from: byNum.get(p), to: t })))
+        return { pos, edges, height: Math.max(0, y - ROW_GAP) }
+      }
+
+      // Adjacent rows join by a curve; an edge that skips rows runs down a side lane so no node hides it.
+      function edgePaths(edges, pos, width) {
+        const right = Math.max(...[...pos.values()].map((p) => p.x + p.w))
+        const lanes = new Map()
+        return edges.map((e) => {
+          const a = pos.get(e.from.number), b = pos.get(e.to.number)
+          if (b.row - a.row <= 1) {
+            const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y - 5
+            const dy = Math.max(14, (y2 - y1) / 2)
+            return { e, d: `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2}` }
+          }
+          const k = lanes.size
+          lanes.set(e, k)
+          const lane = Math.min(width - 3, right + 9 + 6 * k), r = 7
+          const sy = a.y + a.h / 2 - 8 + 5 * k, ty = b.y + b.h / 2 + 8 - 5 * k
+          const sx = a.x + a.w, tx = b.x + b.w + 5
+          return { e, d: `M${sx},${sy} H${lane - r} Q${lane},${sy} ${lane},${sy + r} V${ty - r} Q${lane},${ty} ${lane - r},${ty} H${tx}` }
+        })
+      }
+
+      function renderGraph(tickets) {
+        const width = $('view').clientWidth
+        const { pos, edges, height } = layout(tickets, width)
+        const markers = STAGES.concat('open').map((s) =>
+          `<marker id="m-${s}" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+             <path d="M0,0 L8,4 L0,8 z" fill="${s === 'open' ? 'var(--orca-muted-foreground)' : color(s)}"/></marker>`).join('')
+        const paths = edgePaths(edges, pos, width).map(({ e: { from, to }, d }) => {
+          const met = MET.has(from.stage)
+          const cls = met ? (to.stage === 'building' ? 'edge flow' : 'edge') : 'edge open'
+          const stroke = met ? `stroke="${color(from.stage)}"` : ''
+          return `<path class="${cls}" ${stroke} marker-end="url(#m-${met ? from.stage : 'open'})" d="${d}"/>`
+        }).join('')
+        const nodes = tickets.map((t) => {
+          const p = pos.get(t.number)
+          const lead = t.stage === 'building' ? '<span class="pulse"></span>' : t.stage === 'done' ? '✓ ' : ''
+          return `<div class="node ${t.stage}" data-url="${esc(t.url)}" title="${esc(t.detail)}"
+              style="--c:${color(t.stage)};left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">
+            <div class="top"><span class="num">#${t.number}</span><span class="pill">${lead}${LABEL[t.stage] ?? t.stage}</span></div>
+            <div class="title">${esc(t.title)}</div>
+            <div class="detail muted">${esc(t.detail)}</div>
+          </div>`
+        }).join('')
+        return `<div id="graph" style="height:${height}px">
+          <svg width="${width}" height="${height}"><defs>${markers}</defs>${paths}</svg>${nodes}</div>`
+      }
+
+      function render() {
+        const { board, error } = state
+        if (!board) {
+          $('view').innerHTML = error ? `<div class="error">${esc(error)}</div>` : $('view').innerHTML
+          return
+        }
+        const counts = Object.fromEntries(STAGES.map((s) => [s, board.tickets.filter((t) => t.stage === s).length]))
+        const closed = counts.done + counts.dropped
+        const bar = STAGES.filter((s) => counts[s]).map((s) =>
+          `<span style="flex:${counts[s]};background:${color(s)}"></span>`).join('')
+        const legend = STAGES.filter((s) => counts[s]).map((s) =>
+          `<span><span class="dot" style="background:${color(s)}"></span><b>${counts[s]}</b> <span class="muted">${LABEL[s] ?? s}</span></span>`).join('')
+        const impl = board.implement
+        const branch = impl
+          ? `<div class="branch"><span>⎇</span><span class="mono">${esc(impl.branch)}</span>
+               <span class="muted">${impl.commits} commits${impl.uncommitted ? `, ${impl.uncommitted} uncommitted` : ''}</span></div>`
+          : `<div class="branch muted">No implement worktree yet</div>`
+        const agents = board.agents.length
+          ? `<div class="agents"><div class="muted eyebrow">ORCA WORKSPACES WITH AGENTS</div>${board.agents.map((a) => {
+              const s = a.state.startsWith('permission') ? 'blocked' : a.state.startsWith('working') ? 'building' : 'ready'
+              return `<div class="agent"><span>${esc(a.name)}</span><span class="pill" style="--c:${color(s)}">${esc(a.state.replace('permission', 'waiting').split(',')[0])}</span></div>`
+            }).join('')}</div>`
+          : ''
+        $('view').innerHTML = `
+          <div class="eyebrow muted">#${board.spec.number} · ${board.spec.state === 'OPEN' ? 'OPEN' : 'CLOSED'} · ${closed} OF ${board.tickets.length} TICKETS CLOSED</div>
+          <h1>${esc(board.spec.title)}</h1>
+          <div class="bar">${bar}</div>
+          <div class="legend">${legend}</div>
+          ${branch}
+          ${renderGraph(board.tickets)}
+          ${agents}
+          ${error ? `<div class="error">${esc(error)}</div>` : ''}
+          <footer class="muted">gh ${board.timings.ghMs} ms · git ${board.timings.gitMs} ms · read <span id="ago"></span></footer>`
+        tick()
+      }
+
+      function tick() {
+        const el = $('ago')
+        if (el && state.board) el.textContent = `${Math.round((Date.now() - state.board.fetchedAt) / 1000)}s ago`
+      }
+
+      $('view').addEventListener('click', (e) => {
+        const node = e.target.closest('.node')
+        if (node && orca.shell) void orca.shell.openExternal(node.dataset.url)
+      })
+      $('pick').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const issue = Number($('issue').value.replace('#', ''))
+        if (!$('repo').value || !Number.isInteger(issue) || issue <= 0) return
+        $('view').innerHTML = '<div class="empty muted">Reading gh and git…</div>'
+        state = await orca.plugin.request('board.watch', { path: $('repo').value, issue }, { timeoutMs: 60000 })
+        render()
+      })
+
+      orca.plugin.on('board.changed', (p) => { state = p; render() })
+      new ResizeObserver(() => state.board && render()).observe($('view'))
+      setInterval(tick, 1000)
+
+      void (async () => {
+        const [{ projects }, current] = await Promise.all([
+          orca.plugin.request('board.projects'),
+          orca.plugin.request('board.current', undefined, { timeoutMs: 60000 })
+        ])
+        $('repo').innerHTML = projects.map((p) => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('')
+        if (current.target) {
+          $('repo').value = current.target.path
+          $('issue').value = current.target.issue
+        }
+        state = current
+        render()
+      })()
+    </script>
+  </body>
+</html>

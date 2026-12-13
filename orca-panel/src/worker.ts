@@ -109,7 +109,8 @@ async function ticketView(issue: GhIssue, git: GitState, path: string): Promise<
     title: issue.title,
     stage,
     detail,
-    url: issue.url
+    url: issue.url,
+    blockedBy: (issue.blockedBy?.nodes ?? []).map((b) => b.number)
   })
   const prs = issue.closedByPullRequestsReferences?.nodes ?? []
   const openPr = prs.find((p) => p.state === 'OPEN')

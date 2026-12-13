@@ -25,3 +25,20 @@ Gaps a real version needs to close:
 4. `workspace.list` reported `0 terminals` for a workspace whose agent was `working`.
 
 ![spec 59](shots/spec-59.png)
+
+## Ticket graph panel
+
+`panel/graph.html` is a plain HTML panel with no library, since a panel has no network. It asks the same worker through `orca.plugin.request` and redraws on each `board.changed` post.
+
+| Part | How |
+| --- | --- |
+| Layers | Each ticket sits one row below its deepest blocker, so every edge points down |
+| Order in a row | Mean position of its blockers, then issue number |
+| Adjacent rows | Bezier curve from the bottom of the blocker to the top of the ticket |
+| Edges that skip a row | Run down a side lane at the right, so no node hides them |
+| Met blocker (done, integrated, in PR, dropped) | Solid edge in the blocker's stage color |
+| Unmet blocker | Gray dashed edge |
+| Edge into a building ticket | Animated dashes |
+| Click a node | Opens the issue through `shell.openExternal`, which asks the person first |
+
+![graph of spec 59](shots/graph-59.png)

@@ -13,6 +13,12 @@
   "contributes": {
     "panels": [
       {
+        "id": "rflow-graph",
+        "title": "rflow ticket graph",
+        "icon": "layers",
+        "entry": "panel/graph.html"
+      },
+      {
         "id": "rflow-implement",
         "title": "rflow implement",
         "icon": "blocks",
