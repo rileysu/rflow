@@ -66,7 +66,7 @@ The human turns a Report into work by naming it to the flow its label routes to,
 
 # Routing
 
-Each kind of issue is taken by one command, to run in a fresh session.
+Each kind of issue is taken by at most one command, to run in a fresh session.
 
 | Issue | Command |
 | --- | --- |
