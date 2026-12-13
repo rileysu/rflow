@@ -32,6 +32,10 @@ _Avoid_: Retrospective, postmortem, session review
 An issue, labelled `type:batch`, that holds as sub-issues the Reports one run of a flow or skill filed together in one repo.
 _Avoid_: Audit parent, epic, tracking issue, dashboard
 
+**Claim**:
+The assignee a session sets on an issue before working it, so that every other session skips the issue until it closes or is released.
+_Avoid_: Lock, reservation
+
 **Environment**:
 The docs, steering files, automated checks and tools an agent works with in a repo, apart from the product code a session changes.
 _Avoid_: Setup, tooling, harness
@@ -119,7 +123,7 @@ A Research, Prototype, Grilling or Task ticket, holding one question to answer o
 _Avoid_: Story, implementation ticket
 
 **Frontier**:
-The decision tickets of a map that are open, unclaimed and blocked by no open ticket.
+The decision tickets of a map that are open, in Todo and blocked by no open ticket.
 _Avoid_: Backlog, queue, ready list
 
 **Fog**:
