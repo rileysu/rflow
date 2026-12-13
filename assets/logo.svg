@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#00E5FF"/>
+      <stop offset="1" stop-color="#2F5BE0"/>
+    </linearGradient>
+    <linearGradient id="tracer" gradientUnits="userSpaceOnUse" x1="370" y1="0" x2="685" y2="0">
+      <stop offset="0" stop-color="#38D9FF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#38D9FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="#0E1621"/>
+
+  <!-- R that flows into the arrow -->
+  <path fill="url(#blue)" d="
+    M150 364 L198 413 H274
+    C296 413 309 430 309 452
+    C309 476 294 493 270 493
+    H206 V434 L150 482 V632 H205 V541 H252
+    L314 633 H800 V660 L874 611 L800 563 V590 H349 L310 534
+    C343 520 366 490 366 452
+    C366 401 330 364 284 364 Z"/>
+
+  <!-- Highlight line on the arrow -->
+  <line x1="370" y1="609" x2="685" y2="609" stroke="url(#tracer)" stroke-width="4"/>
+  <circle cx="685" cy="609" r="8" fill="#38D9FF"/>
+
+  <!-- "flow" -->
+  <g fill="#FFFFFF">
+    <!-- f -->
+    <path d="M404 568 V483 H386 V461 H403 V448 C403 427 416 415 438 415 Q448 415 456 417 V439 H441 C433 439 430 444 430 452 V461 H456 V483 H430 V568 Z"/>
+    <!-- l -->
+    <rect x="472" y="416" width="27" height="152"/>
+    <!-- o -->
+    <path fill-rule="evenodd" d="M518 514 a55 56 0 1 0 110 0 a55 56 0 1 0 -110 0 Z M545 514 a28 32 0 1 0 56 0 a28 32 0 1 0 -56 0 Z"/>
+    <!-- w -->
+    <polygon points="632,461 661,461 682,534 704,461 728,461 752,535 772,461 800,461 764,568 738,568 716,497 694,568 668,568"/>
+  </g>
+</svg>

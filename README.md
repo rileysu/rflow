@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="rflow logo" width="200"></p>
+
 # rflow
 
 A plugin for Claude Code and OpenCode that runs work in worktree flows, with the same commands in both. One install delivers every flow and every practice the flows call. Each flow opens a worktree at `../.worktrees/<repo>-<branch>`, runs the work, and ends with `/rflow:finish`, which opens a pull request on GitHub and removes the worktree.
