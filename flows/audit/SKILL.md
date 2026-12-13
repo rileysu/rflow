@@ -43,6 +43,6 @@ The audit publishes the picks in the current repo. A pick claims broken behaviou
 
 4. Show the pick list in chat, numbered by question in severity order, each line giving the title, the file and line, the evidence in one line and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none or only known findings, report that the audit published nothing and stop.
 
-5. Call the Skill tool with `rflow:write-tickets` to publish the picks after dropping known findings and merging picks that share a Report, as the Reports section of `tickets.md` describes, passing the audit, the repo, the scope and the commit as their source. Done when each issue has printed its issue number.
+5. Drop known findings from the picks and merge picks that share a Report, as the Reports section of `tickets.md` describes. Then call the Skill tool with `rflow:write-tickets` to publish them, passing the audit, the repo, the scope and the commit as their source. Done when each issue has printed its issue number.
 
 6. Report each published issue's number and title, and the command that Routing in `tickets.md` names for it. Tell the user to run each command in a fresh session. Done when every published issue is listed with its command and the user has been told to run each in a fresh session.
