@@ -17,7 +17,7 @@ A HITL ticket resolves only through the human speaking for themselves. Never ans
 
 ## Claim
 
-Claim the ticket before any work, as Lifecycle in `tickets.md` describes. Run `claim` with `--take` only when the user said in this session to take over the issue that `claim` refused.
+Claim the ticket before any work, as Lifecycle in `tickets.md` describes.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
