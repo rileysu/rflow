@@ -917,6 +917,20 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   status_set 12 "In progress"
 }
 
+@test "claim --take removes only the other holders, leaving the gh user's own assignment in place" {
+  export GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  export GH_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
+  : >"$CALLS"
+  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  grep -qx "issue edit 12 --add-assignee @me --remove-assignee sam" "$CALLS"
+  status_set 12 "In progress"
+}
+
 @test "claim --take on an issue nobody holds claims it like claim" {
   export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
   run rflow claim --take 12

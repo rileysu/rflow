@@ -39,7 +39,7 @@ rflow <command>, where values print to stdout as key=value lines, except model's
   close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin, on the branch of the worktree it runs in, or in a merged pull request. Prints worktree=<path> when it removed one, then removed=<branch>.
   merge <branch> [--trailer <trailer>]...  In a worktree, merges the local branch with --no-ff and commits it with each trailer, such as 'Ticket: #12'. Prints commit=<sha>, or fails printing conflict=<path> per conflicted file, leaving the merge to settle and run again.
   graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <status> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue. <status> is the issue's status, such as Todo, or empty when it has none.
-  claim [--take] <issue>  Assigns the issue to the gh user and sets its status In progress, and refuses an issue anyone holds, the gh user included. --take replaces whoever holds the issue with the gh user, and a flow runs it only after the user says so. Prints claimed=<number>.
+  claim [--take] <issue>  Assigns the issue to the gh user and sets its status In progress, and refuses an issue anyone holds, the gh user included. --take replaces whoever holds the issue with the gh user. Prints claimed=<number>.
   release <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, removes the gh user from its assignees, then sets its status to Backlog. Prints released=<number>.
   resolve [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it. With --parent-label, when the issue's parent carries <label>, reads the parent's open sub-issues after the close and, when none is open, posts the parent body file as a comment on the parent and closes it, then prints parent=<number> and parent_closed=<yes|no>, where a parent already closed counts as yes. It prints neither when the issue has no parent or its parent lacks the label. An issue already closed is refused, unless --parent-label is given, when only the parent is checked.
   ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then sets its status Todo when it is new or has none, and adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
@@ -519,7 +519,7 @@ graph() {
 # --take replaces the holders instead. The status is set last, once the assignee read has settled
 # who holds the issue, since a status write is last-write-wins (ADR 0009).
 claim() {
-  local me holders take="" edit
+  local me holders others take="" edit
   [ "${1:-}" != --take ] || { take=1; shift; }
   [ $# -eq 1 ] || usage claim
   issue_number claim "$1"
@@ -527,11 +527,13 @@ claim() {
 
   holders=$(assignees "$1")
   if [ -n "$holders" ] && [ -z "$take" ]; then
-    die "issue #$1 is assigned to $holders, so it is held; tell the user who holds it, and leave it or run rflow claim --take $1 only when the user says to take it over"
+    die "issue #$1 is assigned to $holders, so it is held; leave it or run rflow claim --take $1, as Lifecycle in tickets.md describes"
   fi
 
+  # Removing the gh user's own assignment would leave the issue unheld, so only the other holders go.
+  others=$(tr , '\n' <<<"$holders" | grep -vxF -e "$me" | paste -sd , - || true)
   edit=(--add-assignee @me)
-  [ -z "$holders" ] || edit+=(--remove-assignee "$holders")
+  [ -z "$others" ] || edit+=(--remove-assignee "$others")
   gh issue edit "$1" "${edit[@]}" >&2 || die "could not assign issue #$1; run rflow claim again"
   holders=$(assignees "$1")
   [ "$holders" = "$me" ] || gh issue edit "$1" --remove-assignee @me >&2 || true
@@ -703,7 +705,7 @@ issue_number() {
 # may refuse labels to a user without triage access, and the issue it already opened is kept rather
 # than lost behind a failure.
 ticket() {
-  local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() fresh="" found number id children existing blocker blocker_id
+  local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() fresh="" current found number id children existing blocker blocker_id
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage ticket
     case $1 in
@@ -729,7 +731,9 @@ ticket() {
     --jq '"\(.number) \(.id)"') || die "could not open the issue; check gh auth status, then run rflow ticket again"
   read -r number id <<<"$found"
   # A new issue starts in Todo. A reused one keeps the status it holds, since a session may have claimed it.
-  [ -z "$fresh" ] && [ -n "$(issue_status "$number" "$repo")" ] || set_status "$number" Todo "$repo"
+  current=
+  [ -n "$fresh" ] || current=$(issue_status "$number" "$repo")
+  [ -n "$current" ] || set_status "$number" Todo "$repo"
 
   if [ ${#labels[@]} -gt 0 ] && ! gh api --method POST "repos/$repo/issues/$number/labels" "${labels[@]}" >/dev/null; then
     [ -n "$other" ] || die "opened issue #$number, but could not label it; run rflow ticket again"
