@@ -17,7 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch's number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-Given a Batch's number, call the Skill tool with `rflow:resolve-ticket` to take a Report from it as the topic, passing the label `report:request`, and stop when it closes the Batch or names another command instead. Given any other issue, name the command Routing in `tickets.md` gives it and stop.
+Given a Batch's number, call the Skill tool with `rflow:resolve-ticket` to take a Report from it as the topic, passing the label `report:request`, and stop when it closes the Batch or names another command instead. Given a Report that Routing in `tickets.md` sends to another command, name that command and stop.
 
 ## Reports
 
