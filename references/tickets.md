@@ -68,21 +68,19 @@ The human turns a Report into work by naming it to the flow its label routes to,
 
 Each issue rflow works carries GitHub's native issue status, which both coordinates sessions and shows the user what is ready, claimed, waiting on them, in review or closed. The assignee is the Claim, and the status shows it.
 
-| Status | Meaning | Set by |
-| --- | --- | --- |
-| Backlog | Waits on the human | `rflow release`, or GitHub for an issue filed by hand, or for a Report that `rflow ticket --repo` opened where the user may not set status |
-| Todo | Ready for any session to take | `rflow ticket` at creation |
-| In progress | Claimed | `rflow claim` |
-| In review | A pull request that closes it is open | GitHub, when that pull request opens |
-| Done, Not planned | Closed | `rflow resolve`, or the merge |
+| Status | Meaning |
+| --- | --- |
+| Backlog | Waits on the human |
+| Todo | Ready to take |
+| In progress | Claimed |
+| In review | A pull request that closes it is open |
+| Done, Not planned | Closed |
 
-- A flow takes only an issue in Todo with no assignee and no open blocker, whether it picks a Report from a Batch or a ticket from a map's Frontier, since GitHub moves an issue to Todo when anyone is assigned. `rflow graph` prints each open sub-issue's status, blockers and assignees, so one call selects them.
-- An issue the user names directly is taken in any open status, since naming it is the user's choice.
-- `rflow claim` refuses an issue anyone holds, the user's own login included. A flow that meets a held issue tells the user who holds it, and runs `rflow claim --take` only when the user says so in that session. With no user present it skips the issue.
-- `/rflow:implement` claims the spec or lone Implementation ticket it ships, and a spec's tickets carry no claim of their own.
-- A map or Batch carries no claim, since it stays open across many sessions and each session claims the ticket or Report it works.
-- A finding or ticket that waits on something only the human can provide is left open and unclaimed in Backlog, with a comment naming what it waits on, and `rflow release` posts that comment, unassigns the gh user and sets Backlog. No flow takes it until the human moves it back to Todo.
-- A flow that finds open Reports of a Batch or open tickets of a map but none free to take names those that wait, are held or are blocked, and stops.
+- A session claims the issue it works with `rflow claim` before any work on it, being the spec or lone ticket it ships as one pull request, or the ticket or Report it resolves by comment. A map, a Batch and a spec's tickets carry no claim, since their sessions claim what they work, and closing an issue as not planned needs no claim, though a flow asks the user before closing one that someone holds.
+- An issue is free to take when it is in Todo with no assignee and no open blocker, since GitHub moves an issue to Todo when anyone is assigned. A flow selects only free issues, and takes an issue the user names in any open status.
+- When `rflow claim` refuses an issue the flow selected, the flow selects the next free one. When it refuses an issue the user named, the flow tells the user who holds it, and runs `rflow claim --take` only when the user says so in that session.
+- A flow that finds open sub-issues but none free to take lists each with its status, its assignees and the command that takes it when named, and stops.
+- An issue that waits on something only the human can provide is released with `rflow release` and a comment naming what it waits on. It sits in Backlog, where no flow selects it until the human moves it to Todo or names it.
 
 # Routing
 

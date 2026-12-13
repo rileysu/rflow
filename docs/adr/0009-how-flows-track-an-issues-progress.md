@@ -19,4 +19,5 @@ Flows need to tell from GitHub which issues a session may take, and the human ne
 - GitHub sets Todo when a person is assigned, so `rflow claim` sets In progress after its assign-then-read check rather than relying on that.
 - A spec's tickets carry no claim and rflow writes no status on them, so they show Todo while the spec is built and follow the spec's pull request from when it opens.
 - Two sessions of one gh user that claim one issue at the same moment both succeed, since assigning a login the issue already holds changes nothing and the read after it shows each session only that login. The gap runs from the assignee read to the assign, about one second, so the user meets it only by starting two sessions on one Batch or map at once.
+- `rflow ticket` takes a reused issue with no comment, in Backlog or with no status, as one whose Todo write failed and sets Todo, so it also moves one the human put in Backlog without a comment, and it leaves in Backlog one whose Todo write failed once anyone has commented on it.
 - An issue filed by hand starts in Backlog, so it reaches a flow only when the human names it or moves it to Todo.

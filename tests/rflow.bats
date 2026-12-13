@@ -848,14 +848,6 @@ child() {
   grep -qF -- "--paginate repos/{owner}/{repo}/issues/25/dependencies/blocked_by?per_page=100" "$CALLS"
 }
 
-@test "graph reads every sub-issue's status in one query" {
-  GH_API_JSON="[$(child 31 open 0 0),$(child 25 open 0 0),$(child 28 open 0 0)]"
-  export GH_API_JSON
-  run rflow graph 22
-  [ "$status" -eq 0 ]
-  [ "$(grep -c '^api graphql' "$CALLS")" -eq 1 ]
-}
-
 @test "graph prints open=0 and no lines for a parent with no open children" {
   for json in "[$(child 23 closed 0 0)]" "[]"; do
     export GH_API_JSON=$json
@@ -865,11 +857,17 @@ child() {
   done
 }
 
-@test "graph prints nothing when a sub-issue or blocker read fails, so a failed call never reads as a finished parent" {
+@test "graph prints nothing when a sub-issue, status or blocker read fails, so a failed call never reads as a finished parent" {
   export GH_API_JSON='not json'
   run rflow graph 22
   [ "$status" -ne 0 ]
   lacks "open="
+  GH_API_JSON="[$(child 24 open 0 0)]"
+  export GH_API_JSON GH_STATUS_READ_FAILS=1
+  run rflow graph 22
+  [ "$status" -ne 0 ]
+  lacks "open="
+  unset GH_STATUS_READ_FAILS
   GH_API_JSON="[$(child 24 open 1 0)]"
   export GH_API_JSON GH_BLOCKERS_24='not json'
   run rflow graph 22
@@ -901,35 +899,19 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   run ! grep -q "setIssueStatus" "$CALLS"
 }
 
-@test "claim --take leaves the gh user as the only assignee and sets In progress" {
-  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"kim"}]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
-  run rflow claim --take 12
-  [ "$status" -eq 0 ]
-  [ "$output" = "claimed=12" ]
-  grep -qx "issue edit 12 --add-assignee @me --remove-assignee sam,kim" "$CALLS"
-  status_set 12 "In progress"
-}
-
-@test "claim --take removes only the other holders, leaving the gh user's own assignment in place" {
+@test "claim --take leaves the gh user as the only assignee, removing only the other holders, and sets In progress" {
   export GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
-  export GH_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
-  run rflow claim --take 12
-  [ "$status" -eq 0 ]
-  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
-  : >"$CALLS"
-  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"me"}]}'
-  run rflow claim --take 12
-  [ "$status" -eq 0 ]
-  grep -qx "issue edit 12 --add-assignee @me --remove-assignee sam" "$CALLS"
-  status_set 12 "In progress"
-}
-
-@test "claim --take on an issue nobody holds claims it like claim" {
-  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
-  run rflow claim --take 12
-  [ "$status" -eq 0 ]
-  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
-  status_set 12 "In progress"
+  for case in 'sam,kim|--add-assignee @me --remove-assignee sam,kim' 'sam,me|--add-assignee @me --remove-assignee sam' \
+    'me|--add-assignee @me' '|--add-assignee @me'; do
+    : >"$CALLS"
+    GH_ISSUE_JSON=$(jq -nc --arg h "${case%%|*}" '{assignees: [$h | splits(",") | select(. != "") | {login: .}]}')
+    export GH_ISSUE_JSON
+    run rflow claim --take 12
+    [ "$status" -eq 0 ]
+    [ "$output" = "claimed=12" ]
+    grep -qx -- "issue edit 12 ${case#*|}" "$CALLS"
+    status_set 12 "In progress"
+  done
 }
 
 @test "claim withdraws and refuses when another login assigned the issue at the same time, setting no status" {
@@ -941,17 +923,11 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   run ! grep -q "setIssueStatus" "$CALLS"
 }
 
-@test "claim fails when the repository lacks the status or the status write fails" {
+@test "claim leaves the issue with the assignees it found when the status write fails or another login wins, giving back any holders --take removed" {
   export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
   run rflow claim 12
   [ "$status" -eq 1 ]
   lacks "claimed="
-}
-
-@test "claim leaves the issue with the assignees it found when the status write fails, giving back any holders --take removed" {
-  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
-  run rflow claim 12
-  [ "$status" -eq 1 ]
   grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
   : >"$CALLS"
   export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"kim"}]}'
@@ -963,6 +939,12 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   run rflow claim --take 12
   [ "$status" -eq 1 ]
   grep -qx "issue edit 12 --add-assignee sam" "$CALLS"
+  : >"$CALLS"
+  unset GH_STATUS_FAILS
+  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"}]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"kim"},{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 1 ]
+  grep -qx "issue edit 12 --remove-assignee @me --add-assignee sam" "$CALLS"
 }
 
 # A worktree on feat/x, entered, and a developer branch feat/y from it with one commit adding y.txt.

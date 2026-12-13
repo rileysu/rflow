@@ -23,9 +23,9 @@ A fix pass gives the round's blocking and fixable findings to one subagent worki
 
 ## Process
 
-1. Read the issue with `gh issue view '<number>'` and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. Unless Routing in `tickets.md` sends the issue to `/rflow:implement`, name what Routing gives it and stop. Done when the issue is one that Routing sends to `/rflow:implement`.
+1. Read the issue with `gh issue view '<number>'`, its parent's number and labels with `gh api 'repos/{owner}/{repo}/issues/<number>/parent'`, which fails for an issue with no parent, and its open tickets with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<number>'`, and state its title. Unless Routing in `tickets.md` sends this issue's own number to `/rflow:implement`, name the command Routing gives it, such as `/rflow:implement <spec>` for a spec's ticket, and stop. Done when Routing sends this issue's own number to `/rflow:implement`.
 
-2. Claim the spec, or the lone ticket, with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'`, as Lifecycle in `tickets.md` describes. Done when the issue is claimed, or you have stopped on a held issue.
+2. Claim the issue with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'`, as Lifecycle in `tickets.md` describes. Done when the issue is claimed, or you have stopped on a held issue.
 
 3. Call the Skill tool with `rflow:start`, passing the issue's kind cut down to letters as the type and the issue title.
 
