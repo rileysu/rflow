@@ -80,7 +80,7 @@ case "$1 $2" in
   "api graphql")
     # The status calls. A lookup answers issue I_<n> and the repository's statuses with ids S_<name>
     # (spaces as _), a status read answers $GH_STATUS_<n> (Todo when unset, none when empty), and a
-    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set.
+    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
     n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
     query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|status\{name\}')
     var=GH_STATUS_$n
@@ -88,7 +88,8 @@ case "$1 $2" in
       *setIssueStatus*) [ -z "${GH_STATUS_FAILS:-}" ] || exit 1; answer '{}' "$@" ;;
       *planningStatuses*)
         answer '{"data":{"repository":{"issue":{"id":"I_'"$n"'"},"planningStatuses":{"nodes":[{"id":"S_Backlog","name":"Backlog"},{"id":"S_Todo","name":"Todo"},{"id":"S_In_progress","name":"In progress"},{"id":"S_In_review","name":"In review"},{"id":"S_Done","name":"Done"}]}}}}' "$@" ;;
-      *) status=${!var-Todo}
+      *) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
+        status=${!var-Todo}
         answer "{\"data\":{\"repository\":{\"issue\":{\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}}}}" "$@" ;;
     esac ;;
   "api "*)
@@ -1309,6 +1310,14 @@ label create -- needs triage" ]
   run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   status_set 17 Todo
+}
+
+@test "ticket run again on a reused issue whose status read fails exits non-zero and sets no status" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login"}]' GH_STATUS_READ_FAILS=1
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -ne 0 ]
+  run ! grep -q "setIssueStatus" "$CALLS"
 }
 
 @test "ticket --repo opens and labels the issue in that repository" {
