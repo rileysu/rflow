@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Investigate
 
-The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to take a Report from it, passing the label `report:bug`, and stop when it closes the Batch or names another command instead. Given any other issue, name the command Routing in `tickets.md` gives it and stop. Done when one bug Report is claimed, or you have stopped with the Batch closed or a command named.
+The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to take a Report from it, passing the label `report:bug`, and stop when it closes the Batch or names another command instead. Given an issue that Routing in `tickets.md` sends to another command, name that command and stop. Done when one bug Report is claimed, or you have stopped with the Batch closed or a command named.
 
 ## Definitions
 
