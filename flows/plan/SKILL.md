@@ -17,7 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The topic is `$ARGUMENTS`. Ask for one if it is empty. It names what to build and can be a description, a file, a link, an issue, or a Batch's number, so read it in the way its form needs. Read an issue with `gh issue view '<number>' --json title,body,labels`.
 
-Given a Batch's number, call the Skill tool with `rflow:resolve-ticket` to pick a Report from it as the topic, and stop when it closes the Batch instead.
+Given a Batch's number, call the Skill tool with `rflow:resolve-ticket` to take a Report from it as the topic, passing the label `report:request`, and stop when it closes the Batch or names another command instead. Given a Report that Routing in `tickets.md` sends to another command, name that command and stop.
 
 ## Reports
 
@@ -39,4 +39,4 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 5. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the topic needs no work and nothing is published.
 
-6. Call the Skill tool with `rflow:resolve-ticket` to resolve the topic when it is a Report. Done when `rflow:resolve-ticket` reports the topic resolved, or the topic is not a Report.
+6. Call the Skill tool with `rflow:resolve-ticket` to resolve the topic when it is a Report. Done when `rflow:resolve-ticket` reports the Report resolved and you have relayed anything it reports about the Report's Batch, telling the user to run any command it names in a fresh session. Done also when the topic is not a Report.

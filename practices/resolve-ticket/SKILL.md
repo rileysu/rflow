@@ -1,6 +1,6 @@
 ---
 name: resolve-ticket
-description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket, a map or a Batch. Use when work on such an issue begins, including picking a Report from a Batch, and again when it resolves, waits on the human or is decided not planned.
+description: Resolve one issue that closes by a resolution comment rather than a merge, such as a Research, Prototype, Grilling, Task or Report ticket, a map or a Batch. Use when work on such an issue begins, including taking a Report from a Batch, and again when it resolves, waits on the human or is decided not planned.
 ---
 
 # Resolve Ticket
@@ -23,9 +23,9 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
 ```
 
-## Pick from a Batch
+## Take from a Batch
 
-Given a Batch, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees, ask the user to pick one of those that the Reports section of `tickets.md` offers, and claim the pick as Claim describes. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when the picked Report is claimed, or the Batch is closed.
+Given a Batch and the report label of the calling flow, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees and blockers. Take a Report as the Reports section of `tickets.md` describes, and claim it as Claim describes. When another session wins the claim, take the next one. When open Reports remain but none with the label is free to take, name the command for the Batch from Routing in `tickets.md`, naming which Reports are claimed or blocked, and stop. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when a Report is claimed, the command is named, or the Batch is closed.
 
 ## Waiting
 
@@ -51,7 +51,7 @@ Done when `rflow release` prints `released=<number>`.
 
 ## Batch
 
-Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` naming the Batch's resolution comment, written first from `batch.md` in the templates, so that `rflow resolve` closes the Batch once no Report under it is open, even when another session closed the one before. Done when `rflow resolve` succeeds with both flags.
+Resolve a Report with `--parent-label 'type:batch'` and `--parent-body-file` naming the Batch's resolution comment, written first from `batch.md` in the templates, so that `rflow resolve` closes the Batch once no Report under it is open, even when another session closed the one before. Then read the Batch's open Reports with `graph` again and report the command that Routing in `tickets.md` gives the Batch, or that the Batch closed. Done when `rflow resolve` succeeds with both flags and the next command or the closing is reported.
 
 ## Docs worktree
 
