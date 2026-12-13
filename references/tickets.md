@@ -73,13 +73,13 @@ Each issue rflow works carries GitHub's native issue status, which both coordina
 | Backlog | Waits on the human | `rflow release`, or GitHub for an issue filed by hand, or for a Report that `rflow ticket --repo` opened where the user may not set status |
 | Todo | Ready for any session to take | `rflow ticket` at creation |
 | In progress | Claimed | `rflow claim` |
-| In review | Its pull request is open | `rflow ship` |
+| In review | A pull request that closes it is open | GitHub, when that pull request opens |
 | Done, Not planned | Closed | `rflow resolve`, or the merge |
 
 - A flow takes only an issue in Todo with no open blocker, whether it picks a Report from a Batch or a ticket from a map's Frontier. `rflow graph` prints each open sub-issue's status, blockers and assignees, so one call selects them.
 - An issue the user names directly is taken from Backlog or Todo, since naming it is the user's choice.
 - `rflow claim` refuses an issue anyone holds, the user's own login included. A flow that meets a held issue tells the user who holds it, and runs `rflow claim --take` only when the user says so in that session. With no user present it skips the issue.
-- `/rflow:implement` claims the issue it ships, the spec or the lone Implementation ticket, before it opens its worktree, so a second session given that issue stops at the refusal above. A spec's tickets carry no claim of their own. When `rflow ship` opens the pull request it sets In review on the claimed issue, being the issue a Spec trailer names, or else the issue a Ticket trailer names, so a spec's tickets stay Todo until the merge closes them.
+- `/rflow:implement` claims the spec or lone Implementation ticket it ships, and a spec's tickets carry no claim of their own.
 - A finding or ticket that waits on something only the human can provide is left open and unclaimed in Backlog, with a comment naming what it waits on, and `rflow release` posts that comment, unassigns the gh user and sets Backlog. No flow takes it until the human moves it back to Todo. A flow that finds the open Reports of a Batch all in Backlog, held or blocked names the Reports that wait, and stops.
 
 # Routing

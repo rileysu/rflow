@@ -529,32 +529,6 @@ checks=pass" ]
   grep -qxF "pr create --base main --head feat/x --title Add x --body-file $BODY" "$CALLS"
 }
 
-@test "ship sets In review on the issue its Spec trailer names and on no ticket of it" {
-  shippable
-  commit "$WT" t1.txt --trailer 'Ticket: #41' --trailer 'Spec: #40'
-  commit "$WT" t2.txt --trailer 'Ticket: #42' --trailer 'Spec: #40'
-  run rflow ship --title 'Add x' --body-file "$BODY"
-  [ "$status" -eq 0 ]
-  status_set 40 "In review"
-  [ "$(grep -c 'status=S_In_review' "$CALLS")" -eq 1 ]
-}
-
-@test "ship sets In review on the issue its Ticket trailer names when no Spec trailer is there" {
-  shippable
-  commit "$WT" t3.txt --trailer 'Ticket: #43'
-  run rflow ship --title 'Add x' --body-file "$BODY"
-  [ "$status" -eq 0 ]
-  status_set 43 "In review"
-  [ "$(grep -c 'status=S_In_review' "$CALLS")" -eq 1 ]
-}
-
-@test "ship on a branch with no Spec or Ticket trailer sets no status" {
-  shippable
-  run rflow ship --title 'Add x' --body-file "$BODY"
-  [ "$status" -eq 0 ]
-  [ "$(grep -c 'setIssueStatus' "$CALLS")" -eq 0 ]
-}
-
 @test "ship again pushes a fix to the open pull request and opens no second one" {
   shippable
   export GH_OPEN_PRS_JSON='[{"url":"https://github.com/o/r/pull/8"}]'

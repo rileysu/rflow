@@ -35,7 +35,7 @@ rflow <command>, where values print to stdout as key=value lines, except model's
   open [--base <branch>] <type> <title...>  Worktree on branch <type>/<slug of the title>, new from the default branch, or from the local <branch> with --base, or resumed when it exists. A branch that no worktree holds starts new instead when its local commits are all on the default branch or in a merged pull request and a merged pull request took its tip on origin, which is deleted. Prints the status lines. <type> is ${TYPES// /|}.
   open pr <number|url>  Worktree on an open pull request's own branch, caught up with origin. Prints the status lines.
   status  In a worktree, prints worktree= branch= base= main_checkout= commits= uncommitted= and one ref= per Ticket or Spec commit trailer.
-  ship [--title <title> --body-file <file>] [--no-pr]  In a worktree, pushes the branch, opens its pull request from the title and body when it has none, sets In review on the issue its Spec trailer names or else its Ticket trailer names, and waits for its checks. Prints pr=<url|none> and checks=<pass|none>. --no-pr only pushes.
+  ship [--title <title> --body-file <file>] [--no-pr]  In a worktree, pushes the branch, opens its pull request from the title and body when it has none, and waits for its checks. Prints pr=<url|none> and checks=<pass|none>. --no-pr only pushes.
   close <branch>  Removes the branch's worktree and local branch once each commit is on the default branch, on origin, on the branch of the worktree it runs in, or in a merged pull request. Prints worktree=<path> when it removed one, then removed=<branch>.
   merge <branch> [--trailer <trailer>]...  In a worktree, merges the local branch with --no-ff and commits it with each trailer, such as 'Ticket: #12'. Prints commit=<sha>, or fails printing conflict=<path> per conflicted file, leaving the merge to settle and run again.
   graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <status> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue. <status> is the issue's status, such as Todo, or empty when it has none.
@@ -333,21 +333,11 @@ pull_request() {
   echo "$url"
 }
 
-# <base>: the number of the issue the current branch claimed, being the one a Spec trailer names,
-# or else the one a Ticket trailer names, and empty when the branch has neither.
-claimed_issue() {
-  local key ref
-  for key in Spec Ticket; do
-    ref=$(git log "$1..HEAD" --format="%(trailers:key=$key,valueonly)" | sed -n '/./{s/^#//;p;q;}')
-    if [ -n "$ref" ]; then echo "$ref"; return; fi
-  done
-}
-
 # [--title <title> --body-file <file>] [--no-pr]: pushes the current worktree's branch, opens
 # its pull request when it has none, and waits for the checks. Each step is skipped when already
 # done, so running it again after a fix pushes the fix and waits again.
 ship() {
-  local title="" body="" pr=true main top branch base url=none checks=none claimed
+  local title="" body="" pr=true main top branch base url=none checks=none
   while [ $# -gt 0 ]; do
     case $1 in
       --title) [ $# -ge 2 ] || usage ship; title=$2; shift 2 ;;
@@ -377,8 +367,6 @@ ship() {
 
   if $pr; then
     url=$(pull_request "$branch" "$base" "$title" "$body")
-    claimed=$(claimed_issue "$base")
-    [ -z "$claimed" ] || set_status "$claimed" "In review"
   fi
   echo "pr=$url"
   if $pr; then checks=$(await_checks "$url" "$(git rev-parse HEAD)"); fi
