@@ -17,7 +17,7 @@ A HITL ticket resolves only through the human speaking for themselves. Never ans
 
 ## Claim
 
-Claim the ticket before any work, so a session under another gh login skips it. The assignee is the claim.
+Claim the ticket before any work, as Lifecycle in `tickets.md` describes.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'
@@ -25,11 +25,11 @@ Claim the ticket before any work, so a session under another gh login skips it. 
 
 ## Take from a Batch
 
-Given a Batch and the report label of the calling flow, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's assignees and blockers. Take a Report as the Reports section of `tickets.md` describes, and claim it as Claim describes. When another session wins the claim, take the next one. When open Reports remain but none with the label is free to take, name the command for the Batch from Routing in `tickets.md`, naming which Reports are claimed or blocked, and stop. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when a Report is claimed, the command is named, or the Batch is closed.
+Given a Batch and the report label of the calling flow, read its open Reports with `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<batch number>'`, which prints each one's status, assignees and blockers. Take a Report as the Reports section and Lifecycle of `tickets.md` describe, and claim it as Claim describes. When another session wins the claim, take the next one. When open Reports remain but none with the label is free to take, name the command for the Batch from Routing in `tickets.md`, naming which Reports are held, blocked or not in Todo, and stop. A Batch with no open Report resolves as the Reports section of `tickets.md` says, through Record. Done when a Report is claimed, the command is named, or the Batch is closed.
 
 ## Waiting
 
-Leave a Report that waits on something only the human can provide as the Reports section of `tickets.md` describes, writing the comment that names what it waits on to a file first.
+Leave a Report that waits on something only the human can provide as Lifecycle in `tickets.md` describes, writing the comment that names what it waits on to a file first.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" release '<number>' '<comment file>'

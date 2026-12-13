@@ -45,7 +45,7 @@ Resolve every ticket this flow works on through the Skill tool with `rflow:resol
 
 2. Call the Skill tool with `rflow:finish` to ship the docs, so each issue can name the docs pull request. For an idea, publish the map labelled `type:map` through `rflow:write-tickets`, then publish the approved tickets as in [Fog and scope](#fog-and-scope) and write the fog into the map. Done when every approved ticket is on GitHub and the map body holds the fog.
 
-3. Choose this session's tickets, being the named ticket alone, or else every AFK ticket on the frontier and the first HITL one in its order. The frontier is each ticket that `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<map>'` prints with no open blocker and no assignee. A session takes at most one HITL ticket, since two HITL sessions on one map ask the user what the other already settled. Done when the chosen tickets are listed.
+3. Choose this session's tickets, being the named ticket alone, or else every AFK ticket on the frontier and the first HITL one in its order. The frontier is each ticket that `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" graph '<map>'` prints that Lifecycle in `tickets.md` says is free to take. A session takes at most one HITL ticket, since two HITL sessions on one map ask the user what the other already settled. Done when the chosen tickets are listed.
 
 4. Resolve each chosen ticket. Start every AFK ticket's work in the background first, so the HITL ticket runs while it works, and finish each AFK ticket's Record in `rflow:resolve-ticket` once its report arrives. Done when every chosen ticket is closed, or left open as resolve-ticket says.
 

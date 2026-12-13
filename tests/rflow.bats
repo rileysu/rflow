@@ -26,7 +26,7 @@ setup() {
   # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
   # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
   # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
-  # login "me". `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # login "me", and `api graphql` the issue statuses as its case says. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
   # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
   # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -77,6 +77,30 @@ case "$1 $2" in
       *) answer "[{\"name\":\"test\",\"bucket\":\"$bucket\"}]" "$@" ;;
     esac ;;
   "api user") answer '{"login":"me"}' "$@" ;;
+  "api graphql")
+    # The status calls. A lookup answers issue I_<n> and the repository's statuses with ids S_<name>
+    # (spaces as _), a status read answers $GH_STATUS_<n> (Todo when unset, none when empty), and a
+    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
+    n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
+    query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|subIssues|status\{name\}')
+    var=GH_STATUS_$n
+    case $query in
+      *subIssues*) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
+        # One answer for every sub-issue of $GH_API_JSON, each with its status as a status read gives it.
+        nodes=
+        for child in $(jq -r '.[].number' <<<"$GH_API_JSON"); do
+          var=GH_STATUS_$child
+          status=${!var-Todo}
+          nodes="$nodes,{\"number\":$child,\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}"
+        done
+        answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":[${nodes#,}]}}}}}" "$@" ;;
+      *setIssueStatus*) [ -z "${GH_STATUS_FAILS:-}" ] || exit 1; answer '{}' "$@" ;;
+      *planningStatuses*)
+        answer '{"data":{"repository":{"issue":{"id":"I_'"$n"'"},"planningStatuses":{"nodes":[{"id":"S_Backlog","name":"Backlog"},{"id":"S_Todo","name":"Todo"},{"id":"S_In_progress","name":"In progress"},{"id":"S_In_review","name":"In review"},{"id":"S_Done","name":"Done"}]}}}}' "$@" ;;
+      *) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
+        status=${!var-Todo}
+        answer "{\"data\":{\"repository\":{\"issue\":{\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}}}}" "$@" ;;
+    esac ;;
   "api "*)
     path=$(printf '%s\n' "$@" | grep '^repos/' || true)
     case " $* " in *" --method POST "*) method=POST ;; *) method=GET ;; esac
@@ -811,15 +835,24 @@ child() {
 [$(child 28 open 1 0),$bare]"
   export GH_API_JSON GH_BLOCKERS_25='[{"number":31,"state":"open"},{"number":19,"state":"closed"}]
 [{"number":40,"state":"open"}]' GH_BLOCKERS_28='[{"number":25,"state":"open"}]'
+  export GH_STATUS_25="In progress" GH_STATUS_28=Backlog GH_STATUS_33=
   run rflow graph 22
   [ "$status" -eq 0 ]
   [ "$output" = "open=4
-31			session:hitl	Ticket 31
-25	31,40	u0,u1	bug,session:afk	Ticket 25
-28	25			Ticket 28
-33				Fix C:\temp" ]
+31		Todo		session:hitl	Ticket 31
+25	31,40	In progress	u0,u1	bug,session:afk	Ticket 25
+28	25	Backlog			Ticket 28
+33					Fix C:\temp" ]
   grep -qF -- "--paginate repos/{owner}/{repo}/issues/22/sub_issues?per_page=100" "$CALLS"
   grep -qF -- "--paginate repos/{owner}/{repo}/issues/25/dependencies/blocked_by?per_page=100" "$CALLS"
+}
+
+@test "graph reads every sub-issue's status in one query" {
+  GH_API_JSON="[$(child 31 open 0 0),$(child 25 open 0 0),$(child 28 open 0 0)]"
+  export GH_API_JSON
+  run rflow graph 22
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^api graphql' "$CALLS")" -eq 1 ]
 }
 
 @test "graph prints open=0 and no lines for a parent with no open children" {
@@ -843,37 +876,81 @@ child() {
   lacks "open="
 }
 
-@test "claim assigns an unassigned issue to the gh user, reading it again, and prints its number" {
+# status_set <issue> <status>: whether the last gh calls set the issue's status, by the ids the fake
+# looks up by name.
+status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
+
+@test "claim assigns an unassigned issue to the gh user, reading it again, sets In progress and prints its number" {
   export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
   run rflow claim 12
   [ "$status" -eq 0 ]
   [ "$output" = "claimed=12" ]
   grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
+  status_set 12 "In progress"
 }
 
-@test "claim again on an issue the gh user holds succeeds without assigning it again" {
-  export GH_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
-  run rflow claim 12
-  [ "$status" -eq 0 ]
-  [ "$output" = "claimed=12" ]
-  [ "$(calls "issue edit")" -eq 0 ]
-}
-
-@test "claim refuses an issue another login holds and leaves it alone" {
-  for json in '{"assignees":[{"login":"sam"}]}' '{"assignees":[{"login":"sam"},{"login":"me"}]}'; do
+@test "claim refuses an issue anyone holds, the gh user included, leaving its assignees and status unchanged" {
+  for json in '{"assignees":[{"login":"sam"}]}' '{"assignees":[{"login":"sam"},{"login":"me"}]}' '{"assignees":[{"login":"me"}]}'; do
     export GH_ISSUE_JSON=$json
     run rflow claim 12
     [ "$status" -eq 1 ]
     lacks "claimed="
   done
   [ "$(calls "issue edit")" -eq 0 ]
+  run ! grep -q "setIssueStatus" "$CALLS"
 }
 
-@test "claim withdraws and refuses when another login assigned the issue at the same time" {
+@test "claim --take leaves the gh user as the only assignee and sets In progress" {
+  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"kim"}]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  [ "$output" = "claimed=12" ]
+  grep -qx "issue edit 12 --add-assignee @me --remove-assignee sam,kim" "$CALLS"
+  status_set 12 "In progress"
+}
+
+@test "claim --take removes only the other holders, leaving the gh user's own assignment in place" {
+  export GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  export GH_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
+  : >"$CALLS"
+  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  grep -qx "issue edit 12 --add-assignee @me --remove-assignee sam" "$CALLS"
+  status_set 12 "In progress"
+}
+
+@test "claim --take on an issue nobody holds claims it like claim" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 0 ]
+  grep -qx "issue edit 12 --add-assignee @me" "$CALLS"
+  status_set 12 "In progress"
+}
+
+@test "claim withdraws and refuses when another login assigned the issue at the same time, setting no status" {
   export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"me"}]}'
   run rflow claim 12
   [ "$status" -eq 1 ]
   lacks "claimed="
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  run ! grep -q "setIssueStatus" "$CALLS"
+}
+
+@test "claim fails when the repository lacks the status or the status write fails" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
+  run rflow claim 12
+  [ "$status" -eq 1 ]
+  lacks "claimed="
+}
+
+@test "claim unassigns the gh user when the status write fails, so a run again is not refused" {
+  export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
+  run rflow claim 12
+  [ "$status" -eq 1 ]
   grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
 }
 
@@ -1129,21 +1206,24 @@ issue close 30 --reason completed" ]
   [ ! -e "$CALLS" ]
 }
 
-@test "release posts the file as a comment, then removes the gh user's assignment, and prints the issue" {
+@test "release posts the file as a comment once, unassigns the gh user, sets Backlog and prints the issue" {
   echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
   run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
   [ "$status" -eq 0 ]
   [ "$output" = "released=12" ]
-  [ "$(cat "$CALLS")" = "issue comment 12 --body-file $BATS_TEST_TMPDIR/wait.md
-issue edit 12 --remove-assignee @me" ]
+  [ "$(grep -c '^issue comment' "$CALLS")" -eq 1 ]
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  status_set 12 Backlog
 }
 
-@test "release run again after a failed unassignment posts no second comment" {
+@test "release run again after a failed unassignment posts no second comment and still sets Backlog" {
   echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
   export GH_ISSUE_JSON='{"number":12,"state":"OPEN","comments":[{"body":"Waits on the API key."}]}'
   run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
   [ "$status" -eq 0 ]
-  [ "$(cat "$CALLS")" = "issue edit 12 --remove-assignee @me" ]
+  run ! grep -q '^issue comment' "$CALLS"
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  status_set 12 Backlog
 }
 
 @test "release refuses a missing or empty file, leaving the issue assigned with no comment" {
@@ -1189,6 +1269,7 @@ label create -- needs triage" ]
   [ "$output" = "issue=21" ]
   grep -qF -- "--method POST repos/{owner}/{repo}/issues -f title=Add login -F body=@$BATS_TEST_TMPDIR/body.md" "$CALLS"
   grep -qF -- "--method POST repos/{owner}/{repo}/issues/21/labels -f labels[]=type:implementation -f labels[]=session:afk" "$CALLS"
+  status_set 21 Todo
   run ! grep -q "sub_issues\|blocked_by" "$CALLS"
 }
 
@@ -1215,6 +1296,26 @@ label create -- needs triage" ]
   [ "$(grep -c "dependencies/blocked_by -F" "$CALLS")" -eq 1 ]
   grep -qF "issues/17/dependencies/blocked_by -F issue_id=2000" "$CALLS"
   grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
+}
+
+@test "ticket run again keeps the status a reused issue holds, and sets Todo on one with none" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login"}]' GH_STATUS_17="In progress"
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  run ! grep -q "setIssueStatus" "$CALLS"
+  export GH_STATUS_17=
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  status_set 17 Todo
+}
+
+@test "ticket run again on a reused issue whose status read fails exits non-zero and sets no status" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login"}]' GH_STATUS_READ_FAILS=1
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -ne 0 ]
+  run ! grep -q "setIssueStatus" "$CALLS"
 }
 
 @test "ticket --repo opens and labels the issue in that repository" {
@@ -1244,6 +1345,24 @@ label create -- needs triage" ]
   run --separate-stderr rflow ticket --repo o/other --label report:request --label session:hitl --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = $'issue=21\nunlabelled=report:request\nunlabelled=session:hitl' ]
+}
+
+@test "ticket --repo keeps the issue, labels it and links its parent when that repository refuses the Todo status" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_STATUS_FAILS=1
+  run --separate-stderr rflow ticket --repo o/other --parent 22 --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF -- "--method POST repos/o/other/issues/21/labels -f labels[]=report:bug" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
+}
+
+@test "ticket fails when the Todo status write fails in the current repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_STATUS_FAILS=1
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  lacks "issue="
 }
 
 @test "ticket fails when labelling fails in the current repository" {
