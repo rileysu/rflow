@@ -706,8 +706,8 @@ issue_number() {
 # through the environment untouched. The REST API names an issue by number in the path and by
 # database id in the body. A parent number names an issue in the repository --repo names, and a
 # blocker number names one in the current repository, so --repo takes no blocker. Another repository
-# may refuse labels to a user without triage access, and the issue it already opened is kept rather
-# than lost behind a failure.
+# may refuse labels to a user without triage access, or the Todo status to one who cannot set status,
+# and the issue it already opened is kept rather than lost behind a failure.
 ticket() {
   local repo='{owner}/{repo}' other="" parent="" title="" body="" blockers=() labels=() names=() unlabelled=() fresh="" current found number id children existing blocker blocker_id
   while [ $# -gt 0 ]; do
@@ -737,7 +737,14 @@ ticket() {
   # A new issue starts in Todo. A reused one keeps the status it holds, since a session may have claimed it.
   current=
   [ -n "$fresh" ] || current=$(issue_status "$number" "$repo")
-  [ -n "$current" ] || set_status "$number" Todo "$repo"
+  if [ -z "$current" ]; then
+    if [ -n "$other" ]; then
+      (set_status "$number" Todo "$repo") ||
+        echo "rflow: could not set issue #$number in $repo to Todo, so it waits in Backlog; ask one of its maintainers to move it to Todo" >&2
+    else
+      set_status "$number" Todo "$repo"
+    fi
+  fi
 
   if [ ${#labels[@]} -gt 0 ] && ! gh api --method POST "repos/$repo/issues/$number/labels" "${labels[@]}" >/dev/null; then
     [ -n "$other" ] || die "opened issue #$number, but could not label it; run rflow ticket again"

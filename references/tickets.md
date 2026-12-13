@@ -70,7 +70,7 @@ Each issue rflow works carries GitHub's native issue status, which both coordina
 
 | Status | Meaning | Set by |
 | --- | --- | --- |
-| Backlog | Waits on the human | `rflow release`, or GitHub for an issue filed by hand |
+| Backlog | Waits on the human | `rflow release`, or GitHub for an issue filed by hand, or for a Report that `rflow ticket --repo` opened where the user may not set status |
 | Todo | Ready for any session to take | `rflow ticket` at creation |
 | In progress | Claimed | `rflow claim` |
 | In review | Its pull request is open | `rflow ship` |

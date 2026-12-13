@@ -1356,6 +1356,24 @@ label create -- needs triage" ]
   [ "$output" = $'issue=21\nunlabelled=report:request\nunlabelled=session:hitl' ]
 }
 
+@test "ticket --repo keeps the issue, labels it and links its parent when that repository refuses the Todo status" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_STATUS_FAILS=1
+  run --separate-stderr rflow ticket --repo o/other --parent 22 --label report:bug --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$output" = "issue=21" ]
+  grep -qF -- "--method POST repos/o/other/issues/21/labels -f labels[]=report:bug" "$CALLS"
+  grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
+}
+
+@test "ticket fails when the Todo status write fails in the current repository" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  export GH_STATUS_FAILS=1
+  run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+  lacks "issue="
+}
+
 @test "ticket fails when labelling fails in the current repository" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
   export GH_LABELS_FAIL=1
