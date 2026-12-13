@@ -29,7 +29,7 @@ Given a Batch and the report label of the calling flow, read its open Reports wi
 
 ## Waiting
 
-Leave a Report that waits on something only the human can provide as the Reports section of `tickets.md` describes, writing the comment that names what it waits on to a file first.
+Leave a Report that waits on something only the human can provide as Lifecycle in `tickets.md` describes, writing the comment that names what it waits on to a file first.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" release '<number>' '<comment file>'

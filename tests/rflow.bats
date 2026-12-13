@@ -1167,21 +1167,24 @@ issue close 30 --reason completed" ]
   [ ! -e "$CALLS" ]
 }
 
-@test "release posts the file as a comment, then removes the gh user's assignment, and prints the issue" {
+@test "release posts the file as a comment once, unassigns the gh user, sets Backlog and prints the issue" {
   echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
   run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
   [ "$status" -eq 0 ]
   [ "$output" = "released=12" ]
-  [ "$(cat "$CALLS")" = "issue comment 12 --body-file $BATS_TEST_TMPDIR/wait.md
-issue edit 12 --remove-assignee @me" ]
+  [ "$(grep -c '^issue comment' "$CALLS")" -eq 1 ]
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  status_set 12 Backlog
 }
 
-@test "release run again after a failed unassignment posts no second comment" {
+@test "release run again after a failed unassignment posts no second comment and still sets Backlog" {
   echo "Waits on the API key." >"$BATS_TEST_TMPDIR/wait.md"
   export GH_ISSUE_JSON='{"number":12,"state":"OPEN","comments":[{"body":"Waits on the API key."}]}'
   run rflow release 12 "$BATS_TEST_TMPDIR/wait.md"
   [ "$status" -eq 0 ]
-  [ "$(cat "$CALLS")" = "issue edit 12 --remove-assignee @me" ]
+  run ! grep -q '^issue comment' "$CALLS"
+  grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  status_set 12 Backlog
 }
 
 @test "release refuses a missing or empty file, leaving the issue assigned with no comment" {

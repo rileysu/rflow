@@ -62,7 +62,7 @@ A known finding is one that matches, by concept beyond its wording, an open issu
 
 Two findings share a Report only when their evidence names one cause, since separate Reports for one defect become duplicates.
 
-The human turns a Report into work by naming it to the flow its label routes to, as Routing shows. The human can instead name a Batch to that flow. The flow takes the first open Report of its label that Lifecycle says is free to take, and asks nothing. A Batch with no open Reports is resolved, which covers Reports closed by hand on GitHub. The flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned. When the finding waits on something only the human can provide, the flow instead leaves the Report open and unclaimed, with a comment naming what it waits on, so a later session can take it up.
+The human turns a Report into work by naming it to the flow its label routes to, as Routing shows. The human can instead name a Batch to that flow. The flow takes the first open Report of its label that Lifecycle says is free to take, and asks nothing. A Batch with no open Reports is resolved, which covers Reports closed by hand on GitHub. The flow works one Report per session, in a fresh session for each, so that one finding's context never reaches another. It substantiates the finding, then either closes the Report with a comment linking the tickets or spec that resolve it, or closes it as not planned, or leaves it waiting as Lifecycle describes.
 
 # Lifecycle
 
@@ -79,6 +79,7 @@ Each issue rflow works carries GitHub's native issue status, which both coordina
 - A flow takes only an issue in Todo with no open blocker, whether it picks a Report from a Batch or a ticket from a map's Frontier. `rflow graph` prints each open sub-issue's status, blockers and assignees, so one call selects them.
 - An issue the user names directly is taken from Backlog or Todo, since naming it is the user's choice.
 - `rflow claim` refuses an issue anyone holds, the user's own login included. A flow that meets a held issue tells the user who holds it, and runs `rflow claim --take` only when the user says so in that session. With no user present it skips the issue.
+- A finding or ticket that waits on something only the human can provide is left open and unclaimed in Backlog, with a comment naming what it waits on, and `rflow release` posts that comment, unassigns the gh user and sets Backlog. No flow takes it until the human moves it back to Todo. A flow that finds the open Reports of a Batch all in Backlog, held or blocked names the Reports that wait, and stops.
 
 # Routing
 

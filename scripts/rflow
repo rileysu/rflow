@@ -40,7 +40,7 @@ rflow <command>, where values print to stdout as key=value lines, except model's
   merge <branch> [--trailer <trailer>]...  In a worktree, merges the local branch with --no-ff and commits it with each trailer, such as 'Ticket: #12'. Prints commit=<sha>, or fails printing conflict=<path> per conflicted file, leaving the merge to settle and run again.
   graph <issue>  Prints open=<count of open sub-issues>, then <number> <open blockers> <status> <assignees> <labels> <title>, tab separated with lists comma separated, per open sub-issue. <status> is the issue's status, such as Todo, or empty when it has none.
   claim [--take] <issue>  Assigns the issue to the gh user and sets its status In progress, and refuses an issue anyone holds, the gh user included. --take replaces whoever holds the issue with the gh user, and a flow runs it only after the user says so. Prints claimed=<number>.
-  release <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then removes the gh user from its assignees. Prints released=<number>.
+  release <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, removes the gh user from its assignees, then sets its status to Backlog. Prints released=<number>.
   resolve [--not-planned] [--parent-label <label> --parent-body-file <file>] <issue> <file>  Posts the file as a comment on the open issue, unless it is already the last comment, then closes it. With --parent-label, when the issue's parent carries <label>, reads the parent's open sub-issues after the close and, when none is open, posts the parent body file as a comment on the parent and closes it, then prints parent=<number> and parent_closed=<yes|no>, where a parent already closed counts as yes. It prints neither when the issue has no parent or its parent lacks the label. An issue already closed is refused, unless --parent-label is given, when only the parent is checked.
   ticket [--repo <owner/name>] [--parent <issue>] [--blocked-by <issue>]... [--label <label>]... --title <title> --body-file <file>  Opens an issue, or reuses the open issue with the same title, then sets its status Todo when it is new or has none, and adds each label, the parent link and each blocker it lacks. Prints issue=<number>. --repo opens it in that repository, where --parent names an issue, and takes no blocker. Each label that repository refuses prints unlabelled=<label> rather than failing.
   labels <label...>  Creates each label the repository lacks, ignoring case, and prints created=<label> for each.
@@ -581,9 +581,9 @@ close_once() {
 }
 
 # <issue> <file>: posts the file as a comment on the open issue, unless it is already the last
-# comment, then removes the gh user from its assignees, so the issue waits open and unclaimed for a
-# later run. GitHub ignores the removal of a login it does not assign, so a run again reaches the
-# same end state.
+# comment, removes the gh user from its assignees, then sets Backlog, so the issue waits open and
+# unclaimed for the human. GitHub ignores the removal of a login it does not assign, and a status
+# set again changes nothing, so a run again reaches the same end state.
 release() {
   local view number state posted
   issue_number release "$1"
@@ -594,6 +594,7 @@ release() {
 
   [ "$posted" = true ] || gh issue comment "$number" --body-file "$2" >&2
   gh issue edit "$number" --remove-assignee @me >&2 || die "could not unassign issue #$number; run rflow release again"
+  set_status "$number" Backlog
   echo "released=$number"
 }
 
