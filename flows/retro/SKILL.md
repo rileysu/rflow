@@ -4,7 +4,7 @@ description: Read the current session for moments where the agent struggled, the
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills skills/engineering/retro/SKILL.md at 255351f. MIT License, Copyright (c) 2026 Matt Pocock. rflow reads only the current session, including its compacted and subagent turns from the saved transcript, folds the seven categories into six ordered by how often primary sources find each behind a failed session, points to the docs reference in place of the Files and Implementation vs Review sections, has each candidate quote its moment and pass the could-find and would-look test, matches the pick list against known issues, publishes the picks as Reports under a Batch per report label in the repo that owns each fix, or as a lone Report for a label with one Report, leaves a fix no repo owns to the user, and leaves out the writing-for-agents call and agents/openai.yaml. -->
+<!-- Adapted from mattpocock/skills skills/engineering/retro/SKILL.md at 255351f. MIT License, Copyright (c) 2026 Matt Pocock. rflow reads only the current session, including its compacted and subagent turns from the saved transcript, folds the seven categories into six ordered by how often primary sources find each behind a failed session, points to the docs reference in place of the Files and Implementation vs Review sections, has each candidate quote its moment and pass the could-find and would-look test, matches the pick list against known issues, publishes the picks as Reports through rflow:write-tickets, leaves a fix no repo owns to the user, and leaves out the writing-for-agents call and agents/openai.yaml. -->
 
 # Retro
 
@@ -45,6 +45,6 @@ A candidate claims broken behaviour when a tool, script or check in the environm
 
 3. Show the pick list in chat, numbered by category in the order of the table and in severity order within one, where severity is what the struggle cost the session, a wrong result over lost turns over lost tokens. Each line gives the title, the quoted moment in one line, the fix and where it lands, the owning repo, bug or request, and any match. Ask the user which numbers to publish. Done when the user has named their picks, and when they pick none, report that the retro published nothing and stop.
 
-4. Call the Skill tool with `rflow:write-tickets` to publish the picks, each in its owning repo, passing the retro and the issue, pull request or branch its session worked on as their source. Done when each issue has printed its issue number.
+4. Call the Skill tool with `rflow:write-tickets` to publish the picks after dropping known findings and merging picks that share a Report, as the Reports section of `tickets.md` describes, each in its owning repo, passing the retro and the issue, pull request or branch its session worked on as their source. Done when each issue has printed its issue number.
 
 5. Report each published issue's repo, number and title, and the command that Routing in `tickets.md` names for it, run from a checkout of that repo. Tell the user to run each command in a fresh session. Done when every published issue is listed with its command and the user has been told to run each in a fresh session.
