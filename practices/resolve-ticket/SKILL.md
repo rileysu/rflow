@@ -17,7 +17,7 @@ A HITL ticket resolves only through the human speaking for themselves. Never ans
 
 ## Claim
 
-Claim the ticket before any work, as Lifecycle in `tickets.md` describes.
+Claim the ticket before any work, as Lifecycle in `tickets.md` describes, unless Lifecycle says it carries no claim.
 
 ```sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/rflow" claim '<number>'

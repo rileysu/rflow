@@ -79,7 +79,8 @@ case "$1 $2" in
   "api user") answer '{"login":"me"}' "$@" ;;
   "api graphql")
     # The status calls. A lookup answers issue I_<n> and the repository's statuses with ids S_<name>
-    # (spaces as _), a status read answers $GH_STATUS_<n> (Todo when unset, none when empty), and a
+    # (spaces as _), a status read answers $GH_STATUS_<n> (Backlog when unset, as GitHub opens an
+    # issue, and none when empty), and a
     # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
     n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
     query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|subIssues|status\{name\}')
@@ -90,7 +91,7 @@ case "$1 $2" in
         nodes=
         for child in $(jq -r '.[].number' <<<"$GH_API_JSON"); do
           var=GH_STATUS_$child
-          status=${!var-Todo}
+          status=${!var-Backlog}
           nodes="$nodes,{\"number\":$child,\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}"
         done
         answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":[${nodes#,}]}}}}}" "$@" ;;
@@ -98,7 +99,7 @@ case "$1 $2" in
       *planningStatuses*)
         answer '{"data":{"repository":{"issue":{"id":"I_'"$n"'"},"planningStatuses":{"nodes":[{"id":"S_Backlog","name":"Backlog"},{"id":"S_Todo","name":"Todo"},{"id":"S_In_progress","name":"In progress"},{"id":"S_In_review","name":"In review"},{"id":"S_Done","name":"Done"}]}}}}' "$@" ;;
       *) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
-        status=${!var-Todo}
+        status=${!var-Backlog}
         answer "{\"data\":{\"repository\":{\"issue\":{\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}}}}" "$@" ;;
     esac ;;
   "api "*)
@@ -835,7 +836,7 @@ child() {
 [$(child 28 open 1 0),$bare]"
   export GH_API_JSON GH_BLOCKERS_25='[{"number":31,"state":"open"},{"number":19,"state":"closed"}]
 [{"number":40,"state":"open"}]' GH_BLOCKERS_28='[{"number":25,"state":"open"}]'
-  export GH_STATUS_25="In progress" GH_STATUS_28=Backlog GH_STATUS_33=
+  export GH_STATUS_31=Todo GH_STATUS_25="In progress" GH_STATUS_33=
   run rflow graph 22
   [ "$status" -eq 0 ]
   [ "$output" = "open=4
@@ -947,11 +948,21 @@ status_set() { grep -qF -- "-f issue=I_$1 -f status=S_${2// /_}" "$CALLS"; }
   lacks "claimed="
 }
 
-@test "claim unassigns the gh user when the status write fails, so a run again is not refused" {
+@test "claim leaves the issue with the assignees it found when the status write fails, giving back any holders --take removed" {
   export GH_ISSUE_JSON='{"assignees":[]}' GH_EDITED_ISSUE_JSON='{"assignees":[{"login":"me"}]}' GH_STATUS_FAILS=1
   run rflow claim 12
   [ "$status" -eq 1 ]
   grep -qx "issue edit 12 --remove-assignee @me" "$CALLS"
+  : >"$CALLS"
+  export GH_ISSUE_JSON='{"assignees":[{"login":"sam"},{"login":"kim"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 1 ]
+  grep -qx "issue edit 12 --remove-assignee @me --add-assignee sam,kim" "$CALLS"
+  : >"$CALLS"
+  export GH_ISSUE_JSON='{"assignees":[{"login":"me"},{"login":"sam"}]}'
+  run rflow claim --take 12
+  [ "$status" -eq 1 ]
+  grep -qx "issue edit 12 --add-assignee sam" "$CALLS"
 }
 
 # A worktree on feat/x, entered, and a developer branch feat/y from it with one commit adding y.txt.
@@ -1298,16 +1309,32 @@ label create -- needs triage" ]
   grep -qF "issues/17/labels -f labels[]=session:afk" "$CALLS"
 }
 
-@test "ticket run again keeps the status a reused issue holds, and sets Todo on one with none" {
+@test "ticket run again keeps the status of a claimed or released issue, and sets Todo on one whose Todo write failed" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
-  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login"}]' GH_STATUS_17="In progress"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login","comments":0}]' GH_STATUS_17="In progress"
   run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   run ! grep -q "setIssueStatus" "$CALLS"
-  export GH_STATUS_17=
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login","comments":1}]' GH_STATUS_17=Backlog
   run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
-  status_set 17 Todo
+  run ! grep -q "setIssueStatus" "$CALLS"
+  export GH_OPEN_ISSUES_JSON='[{"number":17,"id":1700,"title":"Add login","comments":0}]'
+  for left in Backlog ''; do
+    : >"$CALLS"
+    export GH_STATUS_17=$left
+    run rflow ticket --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+    [ "$status" -eq 0 ]
+    status_set 17 Todo
+  done
+}
+
+@test "ticket sets Todo only after linking the parent and blockers, so the issue never reads free unblocked" {
+  echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
+  run rflow ticket --parent 22 --blocked-by 19 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 0 ]
+  [ "$(grep -n 'setIssueStatus' "$CALLS" | cut -d: -f1)" -gt "$(grep -n 'blocked_by -F' "$CALLS" | cut -d: -f1)" ]
+  [ "$(grep -n 'setIssueStatus' "$CALLS" | cut -d: -f1)" -gt "$(grep -n 'sub_issue_id=' "$CALLS" | cut -d: -f1)" ]
 }
 
 @test "ticket run again on a reused issue whose status read fails exits non-zero and sets no status" {

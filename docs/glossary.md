@@ -123,7 +123,7 @@ A Research, Prototype, Grilling or Task ticket, holding one question to answer o
 _Avoid_: Story, implementation ticket
 
 **Frontier**:
-The decision tickets of a map that are open, in Todo and blocked by no open ticket.
+The decision tickets of a map that are open, in Todo, unassigned and blocked by no open ticket.
 _Avoid_: Backlog, queue, ready list
 
 **Fog**:
