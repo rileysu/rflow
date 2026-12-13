@@ -82,9 +82,18 @@ case "$1 $2" in
     # (spaces as _), a status read answers $GH_STATUS_<n> (Todo when unset, none when empty), and a
     # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
     n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
-    query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|status\{name\}')
+    query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|subIssues|status\{name\}')
     var=GH_STATUS_$n
     case $query in
+      *subIssues*) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
+        # One answer for every sub-issue of $GH_API_JSON, each with its status as a status read gives it.
+        nodes=
+        for child in $(jq -r '.[].number' <<<"$GH_API_JSON"); do
+          var=GH_STATUS_$child
+          status=${!var-Todo}
+          nodes="$nodes,{\"number\":$child,\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}"
+        done
+        answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":[${nodes#,}]}}}}}" "$@" ;;
       *setIssueStatus*) [ -z "${GH_STATUS_FAILS:-}" ] || exit 1; answer '{}' "$@" ;;
       *planningStatuses*)
         answer '{"data":{"repository":{"issue":{"id":"I_'"$n"'"},"planningStatuses":{"nodes":[{"id":"S_Backlog","name":"Backlog"},{"id":"S_Todo","name":"Todo"},{"id":"S_In_progress","name":"In progress"},{"id":"S_In_review","name":"In review"},{"id":"S_Done","name":"Done"}]}}}}' "$@" ;;
@@ -862,6 +871,14 @@ child() {
 33					Fix C:\temp" ]
   grep -qF -- "--paginate repos/{owner}/{repo}/issues/22/sub_issues?per_page=100" "$CALLS"
   grep -qF -- "--paginate repos/{owner}/{repo}/issues/25/dependencies/blocked_by?per_page=100" "$CALLS"
+}
+
+@test "graph reads every sub-issue's status in one query" {
+  GH_API_JSON="[$(child 31 open 0 0),$(child 25 open 0 0),$(child 28 open 0 0)]"
+  export GH_API_JSON
+  run rflow graph 22
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^api graphql' "$CALLS")" -eq 1 ]
 }
 
 @test "graph prints open=0 and no lines for a parent with no open children" {

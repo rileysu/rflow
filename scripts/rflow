@@ -488,15 +488,28 @@ gh_list() {
   gh api --paginate "$1" --jq "$2" || die "could not list $1; check gh auth status, then run this again"
 }
 
-# <parent>: one call lists the sub-issues, and one more per open sub-issue that GitHub counts as
+# shellcheck disable=SC2016 # the GraphQL variables are not shell expansions
+# <parent>: a "<number><tab><status name>" line per sub-issue, the name empty when it has none, from
+# one paginated query rather than one status read per sub-issue.
+sub_issue_statuses() {
+  gh api graphql --paginate -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){issue(number:$n){subIssues(first:100,after:$endCursor){nodes{number status{name}} pageInfo{hasNextPage endCursor}}}}}' \
+    -F owner='{owner}' -F name='{repo}' -F n="$1" \
+    --jq '.data.repository.issue.subIssues.nodes[] | "\(.number)\t\(.status.name // "")"' ||
+    die "could not read the statuses of the sub-issues of #$1; check gh auth status, then run this again"
+}
+
+# <parent>: one call lists the sub-issues, one more reads their statuses, and one more per open sub-issue that GitHub counts as
 # blocked lists its blockers. Every read finishes before anything prints, so a failed call never
 # prints open=0.
 graph() {
-  local children number blocked rest blockers status rows=""
+  local children number blocked rest blockers status statuses rows=""
   issue_number graph "$1"
   children=$(gh_list "repos/{owner}/{repo}/issues/$1/sub_issues?per_page=100" '.[] | select(.state == "open") |
     "\(.number) \(.issue_dependencies_summary.blocked_by // 0) \(
       [([.assignees[].login] | join(",")), ([.labels[].name] | join(",")), .title] | join("\t"))"')
+
+  statuses=
+  [ -z "$children" ] || statuses=$(sub_issue_statuses "$1")
 
   # Space splits the first two fields, since tabs would merge an empty assignee list into the next.
   while IFS=' ' read -r number blocked rest; do
@@ -506,7 +519,7 @@ graph() {
       blockers=$(gh_list "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by?per_page=100" \
         '.[] | select(.state == "open") | .number' | paste -sd , -)
     fi
-    status=$(issue_status "$number")
+    status=$(awk -F'\t' -v n="$number" '$1 == n { print $2 }' <<<"$statuses")
     rows=$rows$number$'\t'$blockers$'\t'$status$'\t'$rest$'\n'
   done <<<"$children"
 
