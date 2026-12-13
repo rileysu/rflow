@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- Flows use GitHub's native issue status to coordinate sessions. `rflow ticket` creates an issue in Todo. `rflow claim` refuses an issue anyone holds, your own login included, and sets In progress once it holds the issue, and `rflow claim --take` replaces the holder, which a flow runs only after you say so in that session. `rflow graph` prints each open sub-issue's status. Taking a Report from a Batch and choosing a map's Frontier select only Todo issues with no open blocker, and an issue you name directly is taken from Backlog or Todo. `references/tickets.md` gains a Lifecycle section that states each status, what it means and which `rflow` command sets it. Before, the assignee alone decided what a flow could take, so two of your sessions could take one issue and GitHub showed no progress.
+
 ## 1.7.0
 
 - A Batch groups the Reports one run of a flow or skill filed together in one repo, bug and request mixed, and carries no report label. Ticket publishing makes it whenever it publishes more than one Report in one repo at once, and its Found during section names the flow or skill. `/rflow:investigate` and `/rflow:plan` given a Batch take the first open Report of their label with no assignee and no open blocker without asking, and name the command for the Batch's next Report after resolving one. `references/tickets.md` gains a Routing table, and every flow given an issue it does not take names the command from it and stops before claiming anything or opening a worktree. Before, an audit or retro made one Batch per report label, a flow asked you to pick a Report, and each flow listed its own wrong inputs.
