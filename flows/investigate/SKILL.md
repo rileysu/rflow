@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Investigate
 
-The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to take a Report from it, passing the label `report:bug`, and stop when it closes the Batch or names another command instead. Given a Report that Routing in `tickets.md` sends elsewhere, name that command and stop before claiming it or opening a worktree. Done when one bug Report is claimed, or you have stopped with the Batch closed or a command named.
+The argument is `$ARGUMENTS`, either a bug Report's number or a Batch's number. Ask for one if it is empty. Given a Batch, call the Skill tool with `rflow:resolve-ticket` to take a Report from it, passing the label `report:bug`, and stop when it closes the Batch or names another command instead. Given any other issue, name the command Routing in `tickets.md` gives it and stop. Done when one bug Report is claimed, or you have stopped with the Batch closed or a command named.
 
 ## Definitions
 
@@ -39,4 +39,4 @@ Resolve a bug Report through the Skill tool with `rflow:resolve-ticket` from the
 
 6. Call the Skill tool with `rflow:write-tickets` to publish every approved issue. Done when every published issue is listed with its number and title, or when the user agreed that the finding needs no work and nothing is published.
 
-7. Call the Skill tool with `rflow:resolve-ticket` to resolve the bug Report. Done when `rflow:resolve-ticket` reports the Report resolved, and you have relayed the command it names for the Batch's next Report, or that the Batch closed, telling the user to run the command in a fresh session.
+7. Call the Skill tool with `rflow:resolve-ticket` to resolve the bug Report. Done when `rflow:resolve-ticket` reports the Report resolved and you have relayed anything it reports about the Report's Batch, telling the user to run any command it names in a fresh session.

@@ -75,6 +75,7 @@ Each kind of issue is taken by one command, to run in a fresh session.
 | A map, or a ticket on a map | `/rflow:wayfinder <issue>` |
 | A `report:bug` Report | `/rflow:investigate <issue>` |
 | A `report:request` Report | `/rflow:plan <issue>` |
+| A Research, Prototype, Grilling or Task ticket with no parent | None, no flow takes it |
 | A Batch | The commands of its open Reports' labels, each naming the Batch |
 
 A flow given an issue it does not take names the command from this table and stops before claiming anything or opening a worktree.
