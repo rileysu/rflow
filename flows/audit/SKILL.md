@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/definitions.md`, `${CLAUDE_PLUGIN_ROOT}/r
 
 The scope is `$ARGUMENTS`, a path, an area in words or a git ref, and with no scope it is the files `"${CLAUDE_PLUGIN_ROOT}/scripts/rflow" hotspots` prints. A scope is a path or git ref only when it passes the rule for one in the Arguments section of `commands.md`, and any other scope counts as an area, covering the files that implement it.
 
-The reviewer reads the scope's files as they stand in the current checkout, so the ref a finding was read at is the commit the checkout is at, named as the working tree on top of that commit when any of the scope's files has uncommitted changes.
+A git ref covers the files changed on `HEAD`'s side since the two diverged, along with uncommitted and untracked files, and a range `A..B` the files changed between `A` and `B`. The reviewer reads the files in the current checkout, so the audit records the scope as given and the checkout's commit, noting uncommitted changes to any of the files.
 
 ## Questions
 
@@ -35,7 +35,7 @@ The audit publishes the picks in the current repo by the rule in the Reports sec
 
 ## Process
 
-1. Resolve the scope to its files, and record the ref as Scope describes. Done when the chat lists the files and the ref.
+1. Find the scope's files and record the scope as Scope describes. Done when the chat lists the files, the scope and the commit.
 
 2. Call the Skill tool with `rflow:review-code` to ask the questions that Questions names over the scope's files in the current checkout, at the signal bar Questions names. Done when its report holds a section for each question.
 
