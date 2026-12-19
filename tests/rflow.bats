@@ -23,7 +23,7 @@ setup() {
   # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST
   # answers {}. The `subIssues` query answers $GH_SUBISSUES_JSON, one line per page holding an array
-  # of whole nodes. A GET of a page of 100 sub_issues answers $GH_API_JSON, one JSON array per page, of
+  # of whole nodes. A GET of a page of 100 is answered, one JSON array per page, of
   # open issues $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON,
   # of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
   # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
@@ -106,7 +106,6 @@ case "$1 $2" in
       POST:*/issues) answer '{"number":21,"id":2100}' "$@" ;;
       POST:*/labels) [ -z "${GH_LABELS_FAIL:-}" ] || { echo "HTTP 403: Must have triage access" >&2; exit 1; }; answer '{}' "$@" ;;
       POST:*) answer '{}' "$@" ;;
-      GET:*/sub_issues\?per_page=100) answer "${GH_API_JSON:-[]}" "$@" ;;
       GET:*/blocked_by\?per_page=100) answer "${GH_BLOCKERS_JSON:-[]}" "$@" ;;
       GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
       GET:*/parent)
@@ -1270,7 +1269,8 @@ label create -- needs triage" ]
 @test "ticket run again reuses the open issue with the same title, backslash and all, and adds only the links it lacks" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
   export GH_OPEN_ISSUES_JSON='[{"number":18,"id":1800,"title":"Add login a\\b","pull_request":{}},{"number":16,"id":1600,"title":"Add login a\\b form"},{"number":17,"id":1700,"title":"Add login a\\b"}]'
-  export GH_API_JSON='[{"number":17}]' GH_BLOCKERS_JSON='[{"number":19}]'
+  GH_SUBISSUES_JSON="[$(child 17 open "" 0)]"
+  export GH_SUBISSUES_JSON GH_BLOCKERS_JSON='[{"number":19}]'
   run rflow ticket --parent 22 --blocked-by 19 --blocked-by 20 --label session:afk --title 'Add login a\b' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = "issue=17" ]
@@ -1333,7 +1333,7 @@ label create -- needs triage" ]
   run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = "issue=21" ]
-  grep -qF "repos/o/other/issues/22/sub_issues?per_page=100" "$CALLS"
+  grep -qF "owner=o -F name=other -F n=22" "$CALLS"
   grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
   run ! grep -qF "{owner}" "$CALLS"
 }

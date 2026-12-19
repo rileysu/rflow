@@ -477,15 +477,18 @@ gh_list() {
 }
 
 # shellcheck disable=SC2016 # the GraphQL variables are not shell expansions
-# <parent>: a "<number><tab><open blockers><tab><status name><tab><assignees><tab><labels><tab><title>"
+# <parent> [repo] [all]: a "<number><tab><open blockers><tab><status name><tab><assignees><tab><labels><tab><title>"
 # line per open sub-issue, in sub-issue order, with the lists comma-joined and empty when there is
 # none. One paginated query reads them all. A sub-issue whose assignees, labels or blockers run past
 # one page of 100 fails the read, since a cut-off blocker list would make a blocked ticket look free.
+# The repo is owner/name and defaults to the current repository. The word all adds the closed
+# sub-issues and skips that check, for a caller that reads only the numbers.
 sub_issue_rows() {
-  gh api graphql --paginate -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){issue(number:$n){subIssues(first:100,after:$endCursor){nodes{number state title status{name} assignees(first:100){nodes{login} pageInfo{hasNextPage}} labels(first:100){nodes{name} pageInfo{hasNextPage}} blockedBy(first:100){nodes{number state} pageInfo{hasNextPage}}} pageInfo{hasNextPage endCursor}}}}}' \
-    -F owner='{owner}' -F name='{repo}' -F n="$1" \
-    --jq '.data.repository.issue.subIssues.nodes[] | select(.state == "OPEN") |
-      if any(.assignees, .labels, .blockedBy; .pageInfo.hasNextPage) then error("a list of sub-issue \(.number) has another page") else
+  local repo=${2:-'{owner}/{repo}'} all=${3:-}
+  A=$all gh api graphql --paginate -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){issue(number:$n){subIssues(first:100,after:$endCursor){nodes{number state title status{name} assignees(first:100){nodes{login} pageInfo{hasNextPage}} labels(first:100){nodes{name} pageInfo{hasNextPage}} blockedBy(first:100){nodes{number state} pageInfo{hasNextPage}}} pageInfo{hasNextPage endCursor}}}}}' \
+    -F owner="${repo%%/*}" -F name="${repo##*/}" -F n="$1" \
+    --jq '.data.repository.issue.subIssues.nodes[] | select(.state == "OPEN" or env.A == "all") |
+      if env.A != "all" and any(.assignees, .labels, .blockedBy; .pageInfo.hasNextPage) then error("a list of sub-issue \(.number) has another page") else
       [(.number | tostring), ([.blockedBy.nodes[] | select(.state == "OPEN") | .number | tostring] | join(",")), (.status.name // ""),
        ([.assignees.nodes[].login] | join(",")), ([.labels.nodes[].name] | join(",")), .title] | join("\t") end' ||
     die "could not read the sub-issues of #$1; check gh auth status, then run this again"
@@ -731,7 +734,8 @@ ticket() {
   fi
 
   if [ -n "$parent" ]; then
-    children=$(gh_list "repos/$repo/issues/$parent/sub_issues?per_page=100" '.[].number')
+    children=$(sub_issue_rows "$parent" "$repo" all) || exit 1
+    children=$(cut -f1 <<<"$children")
     grep -qxF "$number" <<<"$children" ||
       gh api --method POST "repos/$repo/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
       die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
