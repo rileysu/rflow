@@ -22,11 +22,11 @@ setup() {
   # fail, cancel, skipping or pass. The first $GH_STALE_VIEWS views answer the previous commit,
   # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST
-  # answers {}. A GET of a page of 100 sub_issues answers $GH_API_JSON, one JSON array per page, of
-  # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
-  # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
-  # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
-  # login "me", and `api graphql` the issue statuses as its case says. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # answers {}. A GET of a page of 100 answers, one JSON array per page, of open issues
+  # $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent
+  # $GH_PARENT_JSON or else HTTP 404 as for an issue with no parent, and of issues/<n> its database
+  # id <n>00. `api user` answers the login "me", and `api graphql` the statuses and sub-issues as its
+  # cases say. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
   # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
   # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -78,23 +78,20 @@ case "$1 $2" in
     esac ;;
   "api user") answer '{"login":"me"}' "$@" ;;
   "api graphql")
-    # The status calls. A lookup answers issue I_<n> and the repository's statuses with ids S_<name>
-    # (spaces as _), a status read answers $GH_STATUS_<n> (Backlog when unset, as GitHub opens an
-    # issue, and none when empty), and a
-    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
+    # The status and sub-issue calls. A lookup answers issue I_<n> and the repository's statuses with
+    # ids S_<name> (spaces as _), a status read answers $GH_STATUS_<n> (Backlog when unset, as GitHub
+    # opens an issue, and none when empty), and the subIssues query answers $GH_SUBISSUES_JSON. A
+    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when
+    # $GH_STATUS_READ_FAILS is set.
     n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
     query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|subIssues|status\{name\}')
     var=GH_STATUS_$n
     case $query in
-      *subIssues*) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
-        # One answer for every sub-issue of $GH_API_JSON, each with its status as a status read gives it.
-        nodes=
-        for child in $(jq -r '.[].number' <<<"$GH_API_JSON"); do
-          var=GH_STATUS_$child
-          status=${!var-Backlog}
-          nodes="$nodes,{\"number\":$child,\"status\":$([ -n "$status" ] && echo "{\"name\":\"$status\"}" || echo null)}"
-        done
-        answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":[${nodes#,}]}}}}}" "$@" ;;
+      *subIssues*)
+        # One answer per page of $GH_SUBISSUES_JSON, each page an array of whole nodes.
+        while IFS= read -r page; do
+          answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":$page}}}}}" "$@"
+        done <<<"${GH_SUBISSUES_JSON:-[]}" ;;
       *setIssueStatus*) [ -z "${GH_STATUS_FAILS:-}" ] || exit 1; answer '{}' "$@" ;;
       *planningStatuses*)
         answer '{"data":{"repository":{"issue":{"id":"I_'"$n"'"},"planningStatuses":{"nodes":[{"id":"S_Backlog","name":"Backlog"},{"id":"S_Todo","name":"Todo"},{"id":"S_In_progress","name":"In progress"},{"id":"S_In_review","name":"In review"},{"id":"S_Done","name":"Done"}]}}}}' "$@" ;;
@@ -109,10 +106,7 @@ case "$1 $2" in
       POST:*/issues) answer '{"number":21,"id":2100}' "$@" ;;
       POST:*/labels) [ -z "${GH_LABELS_FAIL:-}" ] || { echo "HTTP 403: Must have triage access" >&2; exit 1; }; answer '{}' "$@" ;;
       POST:*) answer '{}' "$@" ;;
-      GET:*/sub_issues\?per_page=100) answer "${GH_API_JSON:-[]}" "$@" ;;
-      GET:*/blocked_by\?per_page=100)
-        n=${path%/dependencies/*} && blockers=GH_BLOCKERS_${n##*/}
-        answer "${!blockers:-${GH_BLOCKERS_JSON:-[]}}" "$@" ;;
+      GET:*/blocked_by\?per_page=100) answer "${GH_BLOCKERS_JSON:-[]}" "$@" ;;
       GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
       GET:*/parent)
         [ -n "${GH_PARENT_JSON:-}" ] || { echo "gh: No parent issue found (HTTP 404)" >&2; exit 1; }
@@ -822,21 +816,25 @@ removed=docs/x" ]
   branch_exists feat/x
 }
 
-# child <number> <state> <open blockers> <assignees> [label...]: one sub-issue as GitHub's REST API lists it.
+# child <number> <state> <blockers> <assignees> [label...]: one sub-issue as a GraphQL `subIssues`
+# node. The blockers are comma-joined numbers, each open unless it ends in :closed, the assignees a
+# count, and the status is $GH_STATUS_<number>, Backlog when unset and none when empty.
 child() {
-  jq -nc --argjson n "$1" --arg s "$2" --argjson b "$3" --argjson a "$4" '$ARGS.positional as $l |
-    {number: $n, state: $s, title: "Ticket \($n)", issue_dependencies_summary: {blocked_by: $b},
-     assignees: [range($a) | {login: "u\(.)"}], labels: [$l[] | {name: .}]}' --args "${@:5}"
+  local var=GH_STATUS_$1
+  jq -nc --argjson n "$1" --arg s "$2" --arg b "$3" --argjson a "$4" --arg st "${!var-Backlog}" '$ARGS.positional as $l |
+    {number: $n, state: ($s | ascii_upcase), title: "Ticket \($n)", status: (if $st == "" then null else {name: $st} end),
+     assignees: {nodes: [range($a) | {login: "u\(.)"}], pageInfo: {hasNextPage: false}},
+     labels: {nodes: [$l[] | {name: .}], pageInfo: {hasNextPage: false}},
+     blockedBy: {nodes: [$b | split(",")[] | select(. != "") | {number: (split(":")[0] | tonumber), state: (if endswith(":closed") then "CLOSED" else "OPEN" end)}],
+                 pageInfo: {hasNextPage: false}}}' --args "${@:5}"
 }
 
-@test "graph prints the open count, then each open child's number, open blockers, assignees, labels and title in sub-issue order across pages" {
-  # Child 33 has no dependencies summary and a backslash in its title, both printed as they are.
-  bare=$(jq -nc '{number: 33, state: "open", title: "Fix C:\\temp", assignees: [], labels: []}')
-  GH_API_JSON="[$(child 31 open 0 0 session:hitl),$(child 25 open 2 2 bug session:afk),$(child 23 closed 1 0)]
-[$(child 28 open 1 0),$bare]"
-  export GH_API_JSON GH_BLOCKERS_25='[{"number":31,"state":"open"},{"number":19,"state":"closed"}]
-[{"number":40,"state":"open"}]' GH_BLOCKERS_28='[{"number":25,"state":"open"}]'
+@test "graph prints the open count, then each open child's number, open blockers, status, assignees, labels and title in sub-issue order across pages" {
+  # Child 33 has no status and a backslash in its title, printed as they are.
   export GH_STATUS_31=Todo GH_STATUS_25="In progress" GH_STATUS_33=
+  GH_SUBISSUES_JSON="[$(child 31 open "" 0 session:hitl),$(child 25 open 31,19:closed,40 2 bug session:afk),$(child 23 closed 7 0)]
+[$(child 28 open 25 0),$(child 33 open "" 0 | jq -c '.title = "Fix C:\\temp"')]"
+  export GH_SUBISSUES_JSON
   run rflow graph 22
   [ "$status" -eq 0 ]
   [ "$output" = "open=4
@@ -844,35 +842,29 @@ child() {
 25	31,40	In progress	u0,u1	bug,session:afk	Ticket 25
 28	25	Backlog			Ticket 28
 33					Fix C:\temp" ]
-  grep -qF -- "--paginate repos/{owner}/{repo}/issues/22/sub_issues?per_page=100" "$CALLS"
-  grep -qF -- "--paginate repos/{owner}/{repo}/issues/25/dependencies/blocked_by?per_page=100" "$CALLS"
 }
 
 @test "graph prints open=0 and no lines for a parent with no open children" {
-  for json in "[$(child 23 closed 0 0)]" "[]"; do
-    export GH_API_JSON=$json
+  for json in "[$(child 23 closed "" 0)]" "[]"; do
+    export GH_SUBISSUES_JSON=$json
     run rflow graph 22
     [ "$status" -eq 0 ]
     [ "$output" = "open=0" ]
   done
 }
 
-@test "graph prints nothing when a sub-issue, status or blocker read fails, so a failed call never reads as a finished parent" {
-  export GH_API_JSON='not json'
+@test "graph exits nonzero and prints no open= line when the query fails or any list of a sub-issue has another page" {
+  export GH_SUBISSUES_JSON='not json'
   run rflow graph 22
   [ "$status" -ne 0 ]
   lacks "open="
-  GH_API_JSON="[$(child 24 open 0 0)]"
-  export GH_API_JSON GH_STATUS_READ_FAILS=1
-  run rflow graph 22
-  [ "$status" -ne 0 ]
-  lacks "open="
-  unset GH_STATUS_READ_FAILS
-  GH_API_JSON="[$(child 24 open 1 0)]"
-  export GH_API_JSON GH_BLOCKERS_24='not json'
-  run rflow graph 22
-  [ "$status" -ne 0 ]
-  lacks "open="
+  for list in assignees labels blockedBy; do
+    GH_SUBISSUES_JSON="[$(child 23 open "" 0),$(child 24 open 5 1 bug | jq -c ".$list.pageInfo.hasNextPage = true")]"
+    export GH_SUBISSUES_JSON
+    run rflow graph 22
+    [ "$status" -ne 0 ]
+    lacks "open="
+  done
 }
 
 # status_set <issue> <status>: whether the last gh calls set the issue's status, by the ids the fake
@@ -1082,69 +1074,60 @@ batch_report() {
   export GH_PARENT_JSON="{\"number\":30,\"labels\":$1}" GH_ISSUE_30='{"number":30,"state":"OPEN","comments":[]}'
 }
 resolve_batch() { rflow resolve "$@" --parent-label type:batch --parent-body-file "$BATS_TEST_TMPDIR/batch.md" 12 "$BATS_TEST_TMPDIR/note.md"; }
-calls_without_jq() { sed 's/ --jq .*//' "$CALLS"; } # the calls, leaving out each jq filter's text
 
 @test "resolve --parent-label closes the parent with its body when the issue was its last open sub-issue, matching the label ignoring case" {
   batch_report '[{"name":"Type:Batch"}]'
-  GH_API_JSON="[$(child 12 open 0 0),$(child 14 closed 0 0)]" # 12 still listed open just after its close
-  export GH_API_JSON
+  GH_SUBISSUES_JSON="[$(child 12 open "" 0),$(child 14 closed "" 0)]" # 12 still listed open just after its close
+  export GH_SUBISSUES_JSON
   run resolve_batch --not-planned
   [ "$status" -eq 0 ]
   [ "$output" = "parent=30
 parent_closed=yes" ]
-  [ "$(calls_without_jq)" = "api repos/{owner}/{repo}/issues/12/parent
-api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
-issue comment 12 --body-file $BATS_TEST_TMPDIR/note.md
-issue close 12 --reason not planned
-api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
-issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
+  grep -qx "issue close 12 --reason not planned" "$CALLS"
+  [ "$(tail -n 2 "$CALLS")" = "issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
 issue close 30 --reason completed" ]
 }
 
 @test "resolve --parent-label leaves the parent open while its other sub-issues are open" {
   batch_report '[{"name":"report:bug"},{"name":"type:batch"}]'
-  GH_API_JSON="[$(child 12 open 0 0),$(child 13 closed 0 0)]
-[$(child 15 open 0 0)]"
-  export GH_API_JSON
+  GH_SUBISSUES_JSON="[$(child 12 open "" 0),$(child 13 closed "" 0)]
+[$(child 15 open "" 0)]"
+  export GH_SUBISSUES_JSON
   run resolve_batch
   [ "$status" -eq 0 ]
   [ "$output" = "parent=30
 parent_closed=no" ]
-  [ "$(calls_without_jq | tail -n 1)" = "api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100" ]
   run ! grep -q '^issue [a-z]* 30 ' "$CALLS"
 }
 
 @test "resolve --parent-label counts a parent already closed as closed, posting nothing on it" {
   batch_report '[{"name":"type:batch"}]'
-  GH_API_JSON="[$(child 12 closed 0 0)]"
-  export GH_API_JSON GH_ISSUE_30='{"number":30,"state":"CLOSED","comments":[]}'
+  GH_SUBISSUES_JSON="[$(child 12 closed "" 0)]"
+  export GH_SUBISSUES_JSON GH_ISSUE_30='{"number":30,"state":"CLOSED","comments":[]}'
   run resolve_batch
   [ "$status" -eq 0 ]
   [ "$output" = "parent=30
 parent_closed=yes" ]
-  [ "$(calls_without_jq | tail -n 1)" = "api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100" ]
   run ! grep -q '^issue [a-z]* 30 ' "$CALLS"
 }
 
 @test "resolve --parent-label run again on an issue already closed skips its comment and close and still closes the parent" {
   batch_report '[{"name":"type:batch"}]'
-  GH_API_JSON="[$(child 12 closed 0 0),$(child 13 closed 0 0)]"
-  export GH_API_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED","comments":[{"body":"Became #40."}]}'
+  GH_SUBISSUES_JSON="[$(child 12 closed "" 0),$(child 13 closed "" 0)]"
+  export GH_SUBISSUES_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED","comments":[{"body":"Became #40."}]}'
   run resolve_batch
   [ "$status" -eq 0 ]
   [ "$output" = "parent=30
 parent_closed=yes" ]
-  [ "$(calls_without_jq)" = "api repos/{owner}/{repo}/issues/12/parent
-api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
-api --paginate repos/{owner}/{repo}/issues/30/sub_issues?per_page=100
-issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
+  run ! grep -q '^issue [a-z]* 12 ' "$CALLS"
+  [ "$(tail -n 2 "$CALLS")" = "issue comment 30 --body-file $BATS_TEST_TMPDIR/batch.md
 issue close 30 --reason completed" ]
 }
 
 @test "resolve --parent-label run again after a failed parent close posts no second parent comment" {
   batch_report '[{"name":"type:batch"}]'
-  GH_API_JSON="[$(child 12 closed 0 0)]"
-  export GH_API_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}' \
+  GH_SUBISSUES_JSON="[$(child 12 closed "" 0)]"
+  export GH_SUBISSUES_JSON GH_ISSUE_JSON='{"number":12,"state":"CLOSED"}' \
     GH_ISSUE_30='{"number":30,"state":"OPEN","comments":[{"body":"Closed with #12.\n"}]}'
   run resolve_batch
   [ "$status" -eq 0 ]
@@ -1159,18 +1142,18 @@ issue close 30 --reason completed" ]
   [ "$status" -eq 0 ]
   [ "$output" = "" ]
   [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
-  run ! grep -q sub_issues "$CALLS"
+  run ! grep -q subIssues "$CALLS"
 }
 
 @test "resolve --parent-label prints nothing and reads no sub-issues when the parent lacks the label" {
   batch_report '[{"name":"type:map"}]'
-  GH_API_JSON="[$(child 13 open 0 0)]"
-  export GH_API_JSON
+  GH_SUBISSUES_JSON="[$(child 13 open "" 0)]"
+  export GH_SUBISSUES_JSON
   run resolve_batch
   [ "$status" -eq 0 ]
   [ "$output" = "" ]
   [ "$(tail -n 1 "$CALLS")" = "issue close 12 --reason completed" ]
-  run ! grep -q sub_issues "$CALLS"
+  run ! grep -q subIssues "$CALLS"
 }
 
 @test "resolve --parent-label fails before commenting when the parent read fails for a reason other than no parent" {
@@ -1183,7 +1166,7 @@ issue close 30 --reason completed" ]
 
 @test "resolve --parent-label fails before commenting when the sub-issue read fails" {
   batch_report '[{"name":"type:batch"}]'
-  export GH_API_JSON='not json'
+  export GH_SUBISSUES_JSON='not json'
   run resolve_batch
   [ "$status" -eq 1 ]
   run ! grep -q '^issue' "$CALLS"
@@ -1280,7 +1263,8 @@ label create -- needs triage" ]
 @test "ticket run again reuses the open issue with the same title, backslash and all, and adds only the links it lacks" {
   echo "What to build." >"$BATS_TEST_TMPDIR/body.md"
   export GH_OPEN_ISSUES_JSON='[{"number":18,"id":1800,"title":"Add login a\\b","pull_request":{}},{"number":16,"id":1600,"title":"Add login a\\b form"},{"number":17,"id":1700,"title":"Add login a\\b"}]'
-  export GH_API_JSON='[{"number":17}]' GH_BLOCKERS_JSON='[{"number":19}]'
+  GH_SUBISSUES_JSON="[$(child 17 open "" 0)]"
+  export GH_SUBISSUES_JSON GH_BLOCKERS_JSON='[{"number":19}]'
   run rflow ticket --parent 22 --blocked-by 19 --blocked-by 20 --label session:afk --title 'Add login a\b' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = "issue=17" ]
@@ -1343,7 +1327,8 @@ label create -- needs triage" ]
   run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = "issue=21" ]
-  grep -qF "repos/o/other/issues/22/sub_issues?per_page=100" "$CALLS"
+  grep -qE " owner=o( |$)" "$CALLS"
+  grep -qE " name=other( |$)" "$CALLS"
   grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
   run ! grep -qF "{owner}" "$CALLS"
 }

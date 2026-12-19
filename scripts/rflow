@@ -477,41 +477,31 @@ gh_list() {
 }
 
 # shellcheck disable=SC2016 # the GraphQL variables are not shell expansions
-# <parent>: a "<number><tab><status name>" line per sub-issue, the name empty when it has none, from
-# one paginated query rather than one status read per sub-issue.
-sub_issue_statuses() {
-  gh api graphql --paginate -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){issue(number:$n){subIssues(first:100,after:$endCursor){nodes{number status{name}} pageInfo{hasNextPage endCursor}}}}}' \
-    -F owner='{owner}' -F name='{repo}' -F n="$1" \
-    --jq '.data.repository.issue.subIssues.nodes[] | "\(.number)\t\(.status.name // "")"' ||
-    die "could not read the statuses of the sub-issues of #$1; check gh auth status, then run this again"
+# <parent> [repo] [all]: a "<number><tab><open blockers><tab><status name><tab><assignees><tab><labels><tab><title>"
+# line per open sub-issue, in sub-issue order, with the lists comma-joined and empty when there is
+# none. One paginated query reads them all. A sub-issue whose assignees, labels or blockers run past
+# one page of 100 fails the read, since a cut-off blocker list would make a blocked ticket look free.
+# The repo is owner/name and defaults to the current repository. The word all adds the closed
+# sub-issues and skips that check, for a caller that reads only the numbers.
+sub_issue_rows() {
+  local repo=${2:-'{owner}/{repo}'} all=${3:-}
+  A=$all gh api graphql --paginate -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){issue(number:$n){subIssues(first:100,after:$endCursor){nodes{number state title status{name} assignees(first:100){nodes{login} pageInfo{hasNextPage}} labels(first:100){nodes{name} pageInfo{hasNextPage}} blockedBy(first:100){nodes{number state} pageInfo{hasNextPage}}} pageInfo{hasNextPage endCursor}}}}}' \
+    -F owner="${repo%%/*}" -F name="${repo##*/}" -F n="$1" \
+    --jq '.data.repository.issue.subIssues.nodes[] | select(.state == "OPEN" or env.A == "all") |
+      if env.A != "all" and any(.assignees, .labels, .blockedBy; .pageInfo.hasNextPage) then error("a list of sub-issue \(.number) has another page") else
+      [(.number | tostring), ([.blockedBy.nodes[] | select(.state == "OPEN") | .number | tostring] | join(",")), (.status.name // ""),
+       ([.assignees.nodes[].login] | join(",")), ([.labels.nodes[].name] | join(",")), .title] | join("\t") end' ||
+    die "could not read the sub-issues of #$1; check gh auth status, then run this again"
 }
 
-# <parent>: one call lists the sub-issues, one more reads their statuses, and one more per open sub-issue that GitHub counts as
-# blocked lists its blockers. Every read finishes before anything prints, so a failed call never
-# prints open=0.
+# <parent>: the open count and rows, printed only once the sub-issue read finishes, so a failed
+# read never prints open=0.
 graph() {
-  local children number blocked rest blockers status statuses rows=""
+  local rows
   issue_number graph "$1"
-  children=$(gh_list "repos/{owner}/{repo}/issues/$1/sub_issues?per_page=100" '.[] | select(.state == "open") |
-    "\(.number) \(.issue_dependencies_summary.blocked_by // 0) \(
-      [([.assignees[].login] | join(",")), ([.labels[].name] | join(",")), .title] | join("\t"))"')
-
-  statuses=
-  [ -z "$children" ] || statuses=$(sub_issue_statuses "$1")
-
-  # Space splits the first two fields, since tabs would merge an empty assignee list into the next.
-  while IFS=' ' read -r number blocked rest; do
-    [ -n "$number" ] || continue
-    blockers=
-    if [ "$blocked" -gt 0 ]; then
-      blockers=$(gh_list "repos/{owner}/{repo}/issues/$number/dependencies/blocked_by?per_page=100" \
-        '.[] | select(.state == "open") | .number' | paste -sd , -)
-    fi
-    status=$(awk -F'\t' -v n="$number" '$1 == n { print $2 }' <<<"$statuses")
-    rows=$rows$number$'\t'$blockers$'\t'$status$'\t'$rest$'\n'
-  done <<<"$children"
-
-  printf 'open=%d\n%s' "$(grep -c . <<<"$children")" "$rows"
+  rows=$(sub_issue_rows "$1") || exit 1
+  printf 'open=%d\n' "$(grep -c . <<<"$rows" || true)"
+  [ -z "$rows" ] || printf '%s\n' "$rows"
 }
 
 # [--take] <issue>: assigns the issue to the gh user when nobody holds it, then reads it again, so of
@@ -624,9 +614,9 @@ release() {
 # <parent> <issue>: the count of the parent's open sub-issues other than the issue, which leaves the
 # issue out rather than trusting a listing read just after its close.
 open_children() {
-  local children
-  children=$(gh_list "repos/{owner}/{repo}/issues/$1/sub_issues?per_page=100" '.[] | select(.state == "open") | .number') || exit 1
-  grep -vxF "$2" <<<"$children" | grep -c . || true
+  local rows
+  rows=$(sub_issue_rows "$1") || exit 1
+  cut -f1 <<<"$rows" | grep -vxF "$2" | grep -c . || true
 }
 
 # <label> <issue>: prints the number of the issue's parent when the parent carries the label, which
@@ -745,7 +735,8 @@ ticket() {
   fi
 
   if [ -n "$parent" ]; then
-    children=$(gh_list "repos/$repo/issues/$parent/sub_issues?per_page=100" '.[].number')
+    children=$(sub_issue_rows "$parent" "$repo" all) || exit 1
+    children=$(cut -f1 <<<"$children")
     grep -qxF "$number" <<<"$children" ||
       gh api --method POST "repos/$repo/issues/$parent/sub_issues" -F "sub_issue_id=$id" >/dev/null ||
       die "opened issue #$number, but could not make it a sub-issue of #$parent; run rflow ticket again"
