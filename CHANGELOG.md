@@ -2,7 +2,7 @@
 
 ## 1.8.2
 
-- `rflow graph`, `rflow resolve --parent-label` and `rflow ticket --parent` read a parent's sub-issues through one paginated GraphQL query, the open ones for the first two and every one for `ticket`, so `graph` makes 1 GitHub call where it made 2 plus 1 for each blocked sub-issue, and the lines it prints stay the same. A sub-issue whose assignees, labels or blockers run past 100 now fails `graph` and `resolve --parent-label`, where before they succeeded, since one query reads at most 100 of each.
+- `rflow graph`, `rflow resolve --parent-label` and `rflow ticket --parent` read a parent's sub-issues through one paginated GraphQL query. `graph` makes 1 GitHub call per 100 sub-issues, where it made 2 plus 1 per blocked sub-issue, and prints the same lines. A sub-issue with more than 100 assignees, labels or blockers now fails `graph` and `resolve --parent-label`, since the query reads at most 100 of each.
 
 ## 1.8.1
 

@@ -494,7 +494,8 @@ sub_issue_rows() {
     die "could not read the sub-issues of #$1; check gh auth status, then run this again"
 }
 
-# <parent>: every read finishes before anything prints, so a failed call never prints open=0.
+# <parent>: the open count and rows, printed only once the sub-issue read finishes, so a failed
+# read never prints open=0.
 graph() {
   local rows
   issue_number graph "$1"

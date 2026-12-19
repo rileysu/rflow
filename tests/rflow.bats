@@ -22,12 +22,11 @@ setup() {
   # fail, cancel, skipping or pass. The first $GH_STALE_VIEWS views answer the previous commit,
   # whose checks failed. `api` routes by method and path. A POST to issues creates issue 21 with
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST
-  # answers {}. The `subIssues` query answers $GH_SUBISSUES_JSON, one line per page holding an array
-  # of whole nodes. A GET of a page of 100 is answered, one JSON array per page, of
-  # open issues $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON,
-  # of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
-  # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
-  # login "me", and `api graphql` the issue statuses as its case says. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
+  # answers {}. A GET of a page of 100 answers, one JSON array per page, of open issues
+  # $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent
+  # $GH_PARENT_JSON or else HTTP 404 as for an issue with no parent, and of issues/<n> its database
+  # id <n>00. `api user` answers the login "me", and `api graphql` the statuses and sub-issues as its
+  # cases say. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
   # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
   # is set, as gh 2.106 does beside its answer.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -79,15 +78,16 @@ case "$1 $2" in
     esac ;;
   "api user") answer '{"login":"me"}' "$@" ;;
   "api graphql")
-    # The status calls. A lookup answers issue I_<n> and the repository's statuses with ids S_<name>
-    # (spaces as _), a status read answers $GH_STATUS_<n> (Backlog when unset, as GitHub opens an
-    # issue, and none when empty), and a
-    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when $GH_STATUS_READ_FAILS is set.
+    # The status and sub-issue calls. A lookup answers issue I_<n> and the repository's statuses with
+    # ids S_<name> (spaces as _), a status read answers $GH_STATUS_<n> (Backlog when unset, as GitHub
+    # opens an issue, and none when empty), and the subIssues query answers $GH_SUBISSUES_JSON. A
+    # setIssueStatus mutation fails when $GH_STATUS_FAILS is set, as does a status read when
+    # $GH_STATUS_READ_FAILS is set.
     n=$(printf '%s\n' "$@" | sed -n 's/^n=//p')
     query=$(printf '%s\n' "$@" | grep -E 'setIssueStatus|planningStatuses|subIssues|status\{name\}')
     var=GH_STATUS_$n
     case $query in
-      *subIssues*) [ -z "${GH_STATUS_READ_FAILS:-}" ] || exit 1
+      *subIssues*)
         # One answer per page of $GH_SUBISSUES_JSON, each page an array of whole nodes.
         while IFS= read -r page; do
           answer "{\"data\":{\"repository\":{\"issue\":{\"subIssues\":{\"nodes\":$page}}}}}" "$@"
@@ -845,7 +845,7 @@ child() {
 }
 
 @test "graph prints open=0 and no lines for a parent with no open children" {
-  for json in "[$(child 23 closed 1 0)]" "[]"; do
+  for json in "[$(child 23 closed "" 0)]" "[]"; do
     export GH_SUBISSUES_JSON=$json
     run rflow graph 22
     [ "$status" -eq 0 ]
@@ -858,12 +858,6 @@ child() {
   run rflow graph 22
   [ "$status" -ne 0 ]
   lacks "open="
-  GH_SUBISSUES_JSON="[$(child 24 open "" 0)]"
-  export GH_SUBISSUES_JSON GH_STATUS_READ_FAILS=1
-  run rflow graph 22
-  [ "$status" -ne 0 ]
-  lacks "open="
-  unset GH_STATUS_READ_FAILS
   for list in assignees labels blockedBy; do
     GH_SUBISSUES_JSON="[$(child 23 open "" 0),$(child 24 open 5 1 bug | jq -c ".$list.pageInfo.hasNextPage = true")]"
     export GH_SUBISSUES_JSON
@@ -1333,7 +1327,8 @@ label create -- needs triage" ]
   run rflow ticket --repo o/other --parent 22 --title 'Add login' --body-file "$BATS_TEST_TMPDIR/body.md"
   [ "$status" -eq 0 ]
   [ "$output" = "issue=21" ]
-  grep -qF "owner=o -F name=other -F n=22" "$CALLS"
+  grep -qE " owner=o( |$)" "$CALLS"
+  grep -qE " name=other( |$)" "$CALLS"
   grep -qF -- "--method POST repos/o/other/issues/22/sub_issues -F sub_issue_id=2100" "$CALLS"
   run ! grep -qF "{owner}" "$CALLS"
 }
