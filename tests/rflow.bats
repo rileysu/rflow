@@ -24,8 +24,8 @@ setup() {
   # database id 2100, a POST to labels fails when $GH_LABELS_FAIL is set, and any other POST
   # answers {}. The `subIssues` query answers $GH_SUBISSUES_JSON, one line per page holding an array
   # of whole nodes. A GET of a page of 100 sub_issues answers $GH_API_JSON, one JSON array per page, of
-  # open issues $GH_OPEN_ISSUES_JSON, of issue <n>'s blocked_by $GH_BLOCKERS_<n> or else
-  # $GH_BLOCKERS_JSON, of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
+  # open issues $GH_OPEN_ISSUES_JSON, of blocked_by $GH_BLOCKERS_JSON,
+  # of labels $GH_LABELS_JSON, of a parent $GH_PARENT_JSON or else HTTP 404 as
   # for an issue with no parent, and of issues/<n> its database id <n>00. `api user` answers the
   # login "me", and `api graphql` the issue statuses as its case says. `issue edit` fails when $GH_EDIT_FAILS is set, and once one is logged, `issue view`
   # answers $GH_EDITED_ISSUE_JSON when it is set. `pr view` writes a hint to stderr when $GH_HINT
@@ -107,9 +107,7 @@ case "$1 $2" in
       POST:*/labels) [ -z "${GH_LABELS_FAIL:-}" ] || { echo "HTTP 403: Must have triage access" >&2; exit 1; }; answer '{}' "$@" ;;
       POST:*) answer '{}' "$@" ;;
       GET:*/sub_issues\?per_page=100) answer "${GH_API_JSON:-[]}" "$@" ;;
-      GET:*/blocked_by\?per_page=100)
-        n=${path%/dependencies/*} && blockers=GH_BLOCKERS_${n##*/}
-        answer "${!blockers:-${GH_BLOCKERS_JSON:-[]}}" "$@" ;;
+      GET:*/blocked_by\?per_page=100) answer "${GH_BLOCKERS_JSON:-[]}" "$@" ;;
       GET:*/labels\?per_page=100) answer "${GH_LABELS_JSON:-[]}" "$@" ;;
       GET:*/parent)
         [ -n "${GH_PARENT_JSON:-}" ] || { echo "gh: No parent issue found (HTTP 404)" >&2; exit 1; }
